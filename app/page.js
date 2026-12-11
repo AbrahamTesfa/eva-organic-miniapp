@@ -1,73 +1,70 @@
 'use client';
 import { useEffect, useState } from 'react';
-import C from '../content/problems.json';
 
-const tgData = () => (typeof window !== 'undefined' ? window.Telegram?.WebApp?.initData || '' : '');
-const call = (path, body) =>
-  fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-init-data': tgData(), 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).then((r) => r.json());
+const headers = () => ({ 'x-init-data': window.Telegram?.WebApp?.initData || '' });
 
 export default function Home() {
-  const [s, setS] = useState(null);
-  const [row, setRow] = useState({});
+  const [profile, setProfile] = useState(null);
+  const [products, setProducts] = useState([]);
   useEffect(() => {
-    const w = window.Telegram?.WebApp; w?.ready(); w?.expand();
-    const code = new URLSearchParams(location.search).get('code');
-    call('/api/me' + (code ? `?code=${code}` : '')).then((d) => {
-      setS(d);
-      const cur = (d.checkins || []).find((c) => c.week === d.week);
-      setRow(cur || {});
-    });
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+    tg?.expand();
+    fetch('/api/me', { headers: headers() }).then((r) => r.json()).then(setProfile).catch(() => setProfile({ error: true }));
+    fetch('/api/products', { headers: headers() }).then((r) => r.json()).then((d) => setProducts(d.products || [])).catch(() => {});
   }, []);
 
-  if (!s) return <p>በመጫን ላይ…</p>;
-  if (s.error) return <p>ይህን መተግበሪያ በTelegram ውስጥ ይክፈቱ።</p>;
-
-  const toggle = async (k) => {
-    const next = { ...row, [k]: !row[k], week: s.week };
-    setRow(next);
-    await call('/api/checkin', next);
-    setS((p) => ({ ...p, checkins: [...p.checkins.filter((c) => c.week !== p.week), next] }));
-  };
-  const done = (w) => { const c = s.checkins.find((x) => x.week === w); return c && c.wash; };
+  if (!profile) return <main><p>በመጫን ላይ…</p></main>;
+  if (profile.error || profile.unauthorized) return <main><div className="card">ይህን መተግበሪያ በTelegram ውስጥ ይክፈቱ።</div></main>;
 
   return (
     <main>
-      <header><h1>Eva Organic</h1><p>Natural hair care, guided with care.</p></header>
-      <nav><a href="/">Home</a><a href="/shop">Shop</a><a href="/orders">My Orders</a>{s.isOwner && <a href="/admin">Admin</a>}</nav>
-      {s.isAdvisor && <a href="/advisor"><button>የአማካሪ ገጽ →</button></a>}
-      {!s.plan ? (
-        <div className="card">እቅድ ገና አልተሰጠዎትም። አማካሪዎ የላከልዎትን ሊንክ ይክፈቱ።</div>
+      <header className="homehero">
+        <p className="eyebrow">WELCOME TO</p>
+        <h1>Eva Organic</h1>
+        <p>Natural hair care, guided with care.</p>
+      </header>
+      <section className="welcome card">
+        <span className="eyebrow">YOUR HAIR-CARE SPACE</span>
+        <h2>ሰላም{profile.user?.name ? `, ${profile.user.name}` : ''}!</h2>
+        <p>የፀጉር እንክብካቤዎን በአንድ ቦታ ይከታተሉ።</p>
+        <a className="primarylink" href="/plan">View my hair plan <span>→</span></a>
+      </section>
+
+      <div className="sectionheading">
+        <div><span className="eyebrow">YOUR ROUTINE</span><h2>My hair-care plan</h2></div>
+        <a href="/plan">View all</a>
+      </div>
+      {profile.plan ? (
+        <div className="card planpreview">
+          <div><b>{profile.plan.client_name || 'Your personal plan'}</b><span className="weekpill">Week {profile.week} / 12</span></div>
+          <p>Your personalized routine is ready. Continue your weekly checklist and track your progress.</p>
+          <a href="/plan">Continue plan →</a>
+        </div>
       ) : (
-        <>
-          <div className="card"><b>{s.plan.client_name}</b> — ሳምንት {s.week} / 12</div>
-          <h2>የእርስዎ እቅድ</h2>
-          {s.plan.problems.map((id) => (
-            <div className="card" key={id}>
-              <b>{C[id].name}</b><br />{C[id].support}<br /><small>⚠ {C[id].caution}</small>
-            </div>
-          ))}
-          <div className="card">
-            ዘዴ: <b>{s.plan.method}</b> • Wash Day: በየ <b>{s.plan.wash_every_days}</b> ቀን
-            {s.plan.note && <><br />{s.plan.note}</>}
-          </div>
-          <h2>የዚህ ሳምንት ቼክሊስት</h2>
-          <div className="card">
-            {[['wash', 'Wash Day ተፈጽሟል'], ['loc', 'LOC/LCO ተተግብሯል'], ['massage', 'ማሳጅ ተደርጓል (ያለ ጥፍር)'], ['scalp_ok', 'የቆዳ ምቾት ተረጋግጧል']].map(([k, t]) => (
-              <label key={k}><input type="checkbox" checked={!!row[k]} onChange={() => toggle(k)} />{t}</label>
-            ))}
-          </div>
-          <h2>12 ሳምንት</h2>
-          <div className="weeks">
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
-              <div key={w} className={`wk ${done(w) ? 'done' : ''} ${w === s.week ? 'now' : ''}`}>
-                {w}{[4, 8, 12].includes(w) && <small>📷</small>}
-              </div>
-            ))}
-          </div>
-          <div className="card warn"><b>ወደ ሐኪም ይሂዱ:</b><ul>{C.redFlags.map((r) => <li key={r}>{r}</li>)}</ul></div>
-          <small>{C.disclaimer}</small>
-        </>
+        <div className="card"><b>Your personal plan</b><p className="muted">Your hair-care plan will appear here when your advisor shares it with you.</p></div>
       )}
+
+      <div className="sectionheading">
+        <div><span className="eyebrow">SHOP THE COLLECTION</span><h2>Featured products</h2></div>
+        <a href="/shop">See all</a>
+      </div>
+      {products.length ? (
+        <section className="products">
+          {products.slice(0, 4).map((p) => (
+            <article className="product" key={p.id}>
+              {p.image_url ? <img src={p.image_url} alt={p.name} /> : <div className="productplaceholder">Eva Organic</div>}
+              <small>{p.category}</small><h3>{p.name}</h3><b>{Number(p.price_etb).toLocaleString()} ETB</b>
+              <a className="productlink" href="/shop">View product →</a>
+            </article>
+          ))}
+        </section>
+      ) : <div className="card"><p className="muted">New products will appear here soon.</p><a href="/shop">Visit the shop →</a></div>}
+      <div className="quicklinks">
+        <a href="/orders"><span>▣</span><b>My orders</b><small>Track your purchases</small></a>
+        <a href="/profile"><span>○</span><b>My profile</b><small>Account and support</small></a>
+      </div>
+      {(profile.isOwner || profile.isAdvisor) && <div className="card stafflinks"><b>Workspace</b>{profile.isOwner && <a href="/admin">Shop administration →</a>}{profile.isAdvisor && <a href="/advisor">Advisor dashboard →</a>}</div>}
     </main>
   );
 }

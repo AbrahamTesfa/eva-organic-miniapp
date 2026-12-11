@@ -24,3 +24,9 @@ Next.js 14 + Supabase + Telegram Web App. Includes the original 12-week hair-car
 
 ## Existing hair-plan flow
 The advisor creates a plan at `/advisor`; clients open their personal Telegram link and track their 12-week checklist. `ADVISOR_IDS` controls advisor access. `OWNER_TG_IDS` separately controls shop administration.
+
+
+## Navigation update
+- The customer app now uses persistent bottom tabs: Home, Plan, Shop, Orders and Profile.
+- The former customer top navigation pills have been removed.
+- Staff links remain available from Home and Profile for authorized advisors/owners.
