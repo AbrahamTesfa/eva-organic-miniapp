@@ -27,7 +27,7 @@ export default function Home() {
       <section className="welcome card">
         <span className="eyebrow">YOUR HAIR-CARE SPACE</span>
         <h2>ሰላም{profile.user?.name ? `, ${profile.user.name}` : ''}!</h2>
-        <p>የፀጉር እንክብካቤዎን በአንድ ቦታ ይከታተሉ።</p>
+        <p>የፀጉር እንክብካቤዎን በአንድ አካባቢ ይከታተሉ።</p>
         <a className="primarylink" href="/plan">View my hair plan <span>→</span></a>
       </section>
 
