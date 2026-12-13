@@ -25,11 +25,22 @@ const contactKeyboard = {
 };
 
 async function getCustomer(userId) {
-  return db
+  const result = await db
     .from('customers')
     .select('*')
     .eq('telegram_user_id', userId)
     .maybeSingle();
+
+  if (result.error) {
+    console.error('CUSTOMER_LOOKUP_ERROR:', {
+      code: result.error.code,
+      message: result.error.message,
+      details: result.error.details,
+      hint: result.error.hint,
+    });
+  }
+
+  return result;
 }
 
 export async function POST(req) {
