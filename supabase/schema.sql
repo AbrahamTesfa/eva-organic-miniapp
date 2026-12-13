@@ -10,6 +10,23 @@ create table if not exists plans (
   note text,
   created_at timestamptz not null default now()
 );
+-- Eva Organic customer registration
+create table if not exists customers (
+  telegram_user_id bigint primary key,
+  first_name text,
+  last_name text,
+  username text,
+  phone text,
+  referral_code text,
+  registration_status text not null default 'pending_phone'
+    check (registration_status in ('pending_phone', 'complete')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table customers enable row level security;
+
+
 create table if not exists checkins (
   plan_id uuid references plans(id) on delete cascade,
   week int not null check (week between 1 and 12),
