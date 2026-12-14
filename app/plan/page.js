@@ -131,9 +131,11 @@ export default function Plan() {
     return (
       <main>
         <div className="card">
-          <b>Telegram connection</b>
-          <p>{tgStatus}</p>
-          <p>Waiting for server response...</p>
+          <b>Connection Diagnostic</b>
+          <p>Telegram: {tgStatus}</p>
+          <p>API status: Waiting...</p>
+          <p>Authentication: Waiting...</p>
+          <p>Plan found: Waiting...</p>
         </div>
 
         <p>በመጫን ላይ…</p>
@@ -141,7 +143,18 @@ export default function Plan() {
     );
   }
 
-  // Authentication or server error
+  // Permanent diagnostic display
+  const diagnostic = (
+    <div className="card">
+      <b>Connection Diagnostic</b>
+      <p>Telegram: {tgStatus}</p>
+      <p>API status: {s.httpStatus ?? 'Unknown'}</p>
+      <p>Authentication: {s.diagnostic?.authentication || (s.error === 'unauthorized' ? 'failed' : s.error ? 'not confirmed' : 'not reported')}</p>
+      <p>Plan found: {s.diagnostic?.planFound === undefined ? 'Not reported' : String(s.diagnostic.planFound)}</p>
+      {s.error && <p>API error: {s.error}</p>}
+    </div>
+  );
+
   if (s.error || s.httpStatus >= 400) {
     return (
       <main>
@@ -150,16 +163,7 @@ export default function Plan() {
           <p>We are checking your Hair Plan connection.</p>
         </header>
 
-        <div className="card">
-          <b>Telegram connection</b>
-          <p>{tgStatus}</p>
-        </div>
-
-        <div className="card">
-          <b>API response</b>
-          <p>{s.error || 'Unknown error'}</p>
-          <p>HTTP status: {s.httpStatus}</p>
-        </div>
+        {diagnostic}
 
         <div className="card">
           ይህን መተግበሪያ በTelegram ውስጥ ይክፈቱ።
@@ -170,6 +174,8 @@ export default function Plan() {
 
   return (
     <main>
+      {diagnostic}
+
       <header>
         <span className="eyebrow">YOUR PERSONAL ROUTINE</span>
         <h1>My Hair Plan</h1>
@@ -214,7 +220,6 @@ export default function Plan() {
             ዘዴ: <b>{s.plan.method}</b>
             {' • '}
             Wash Day: በየ <b>{s.plan.wash_every_days}</b> ቀን
-
             {s.plan.note && <p>{s.plan.note}</p>}
           </div>
 
