@@ -30,6 +30,23 @@ export default function Home() {
         <p>የፀጉር እንክብካቤዎን በአንድ አካባቢ ይከታተሉ።</p>
         <a className="primarylink" href="/plan">View my hair plan <span>→</span></a>
       </section>
+      
+      <section className="card assessmenthome">
+        <span className="eyebrow">YOUR HAIR JOURNEY STARTS HERE</span>
+        <h2>Discover Your Hair Profile</h2>
+        <p>
+          Understand your hair concerns, scalp condition and current
+          hair-care habits. Get started with your free hair assessment.
+        </p>
+        <div className="assessmenttags">
+          <span>6 sections</span>
+          <span>Multiple selections</span>
+          <span>Free</span>
+        </div>
+        <a className="primarylink" href="/assessment">
+          Start Free Hair Assessment <span>→</span>
+        </a>
+      </section>
 
       <div className="sectionheading">
         <div><span className="eyebrow">YOUR ROUTINE</span><h2>My hair-care plan</h2></div>
