@@ -47,7 +47,17 @@ export default function Home() {
           Start Free Hair Assessment <span>→</span>
         </a>
       </section>
-
+      <section className="card assessmenthome">
+  <span className="eyebrow">YOUR PERSONALIZED JOURNEY</span>
+  <h2>My Hair Profile</h2>
+  <p>
+    Explore your hair observations, care priorities
+    and personalized guidance.
+  </p>
+  <a className="primarylink" href="/hair-profile">
+    View My Hair Profile <span>→</span>
+  </a>
+</section>
       <div className="sectionheading">
         <div><span className="eyebrow">YOUR ROUTINE</span><h2>My hair-care plan</h2></div>
         <a href="/plan">View all</a>
