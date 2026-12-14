@@ -51,8 +51,22 @@ export async function GET(req) {
   // Retrieve the latest matching plan
   const { data: plans, error: planError } = await db
   .from('plans')
-  .select('id, client_tg_id')
+  .select(`
+    id,
+    code,
+    client_tg_id,
+    advisor_tg_id,
+    client_name,
+    problems,
+    method,
+    wash_every_days,
+    note,
+    plan_type,
+    assessment_id,
+    created_at
+  `)
   .eq('client_tg_id', user.id)
+  .order('created_at', { ascending: false })
   .limit(5);
 
   if (planError) {
