@@ -83,8 +83,13 @@ export async function GET(req) {
     week: plan ? currentWeek(plan.created_at) : null,
     checkins,
     diagnostic: {
-      authentication: 'success',
-      planFound: !!plan,
-    },
+  authentication: 'success',
+  planFound: !!plan,
+  customerMatch: await db
+    .from('customers')
+    .select('telegram_user_id', { count: 'exact', head: true })
+    .eq('telegram_user_id', user.id)
+    .then(({ count }) => count > 0),
+},
   });
 }
