@@ -39,13 +39,14 @@ export async function GET(req) {
   }
 
   // Retrieve the latest matching plan
-  const { data: plan, error: planError } = await db
-    .from('plans')
-    .select('*')
-    .eq('client_tg_id', String(user.id))
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const { data: plans, error: planError } = await db
+  .from('plans')
+  .select('*')
+  .eq('client_tg_id', String(user.id))
+  .order('created_at', { ascending: false })
+  .limit(1);
+
+const plan = plans?.[0] || null;
 
   if (planError) {
     console.error('PLAN_LOOKUP_ERROR:', planError);
