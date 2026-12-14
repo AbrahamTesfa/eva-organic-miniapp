@@ -126,7 +126,7 @@ export default function Plan() {
     return !!checkin?.wash;
   };
 
-  // Loading
+  // Loading screen
   if (!s) {
     return (
       <main>
@@ -135,6 +135,9 @@ export default function Plan() {
           <p>Telegram: {tgStatus}</p>
           <p>API status: Waiting...</p>
           <p>Authentication: Waiting...</p>
+          <p>Customer match: Waiting...</p>
+          <p>Plan count: Waiting...</p>
+          <p>Retrieved rows: Waiting...</p>
           <p>Plan found: Waiting...</p>
         </div>
 
@@ -143,31 +146,63 @@ export default function Plan() {
     );
   }
 
-  // Permanent diagnostic display
+  // Permanent diagnostic card
   const diagnostic = (
     <div className="card">
       <b>Connection Diagnostic</b>
+
       <p>Telegram: {tgStatus}</p>
+
       <p>API status: {s.httpStatus ?? 'Unknown'}</p>
-      <p>Authentication: {s.diagnostic?.authentication || (s.error === 'unauthorized' ? 'failed' : s.error ? 'not confirmed' : 'not reported')}</p>
-      <p>Plan found: {s.diagnostic?.planFound === undefined ? 'Not reported' : String(s.diagnostic.planFound)}</p> <p>
-  Plan count: {
-    s.diagnostic?.planCount === undefined
-      ? 'Not reported'
-      : s.diagnostic.planCount
-  }
-</p>
-    <p>
-  Customer match: {
-    s.diagnostic?.customerMatch === undefined
-      ? 'Not reported'
-      : String(s.diagnostic.customerMatch)
-  }
-</p>
+
+      <p>
+        Authentication: {
+          s.diagnostic?.authentication ||
+          (s.error === 'unauthorized'
+            ? 'failed'
+            : s.error
+              ? 'not confirmed'
+              : 'not reported')
+        }
+      </p>
+
+      <p>
+        Customer match: {
+          s.diagnostic?.customerMatch === undefined
+            ? 'Not reported'
+            : String(s.diagnostic.customerMatch)
+        }
+      </p>
+
+      <p>
+        Plan count: {
+          s.diagnostic?.planCount === undefined
+            ? 'Not reported'
+            : s.diagnostic.planCount
+        }
+      </p>
+
+      <p>
+        Retrieved rows: {
+          s.diagnostic?.retrievedRows === undefined
+            ? 'Not reported'
+            : s.diagnostic.retrievedRows
+        }
+      </p>
+
+      <p>
+        Plan found: {
+          s.diagnostic?.planFound === undefined
+            ? 'Not reported'
+            : String(s.diagnostic.planFound)
+        }
+      </p>
+
       {s.error && <p>API error: {s.error}</p>}
     </div>
   );
 
+  // API error
   if (s.error || s.httpStatus >= 400) {
     return (
       <main>
@@ -233,6 +268,7 @@ export default function Plan() {
             ዘዴ: <b>{s.plan.method}</b>
             {' • '}
             Wash Day: በየ <b>{s.plan.wash_every_days}</b> ቀን
+
             {s.plan.note && <p>{s.plan.note}</p>}
           </div>
 
