@@ -150,7 +150,13 @@ export default function Plan() {
       <p>Telegram: {tgStatus}</p>
       <p>API status: {s.httpStatus ?? 'Unknown'}</p>
       <p>Authentication: {s.diagnostic?.authentication || (s.error === 'unauthorized' ? 'failed' : s.error ? 'not confirmed' : 'not reported')}</p>
-      <p>Plan found: {s.diagnostic?.planFound === undefined ? 'Not reported' : String(s.diagnostic.planFound)}</p>
+      <p>Plan found: {s.diagnostic?.planFound === undefined ? 'Not reported' : String(s.diagnostic.planFound)}</p><p>
+  Customer match: {
+    s.diagnostic?.customerMatch === undefined
+      ? 'Not reported'
+      : String(s.diagnostic.customerMatch)
+  }
+</p>
       {s.error && <p>API error: {s.error}</p>}
     </div>
   );
