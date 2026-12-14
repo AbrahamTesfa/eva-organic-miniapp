@@ -9,46 +9,47 @@ export async function GET(req) {
   const user = getUser(req);
 
   if (!user) {
-    return Response.json(
-      { error: 'unauthorized' },
-      { status: 401 }
-    );
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
 
   const code = new URL(req.url).searchParams.get('code');
 
-  // Claim a plan if it has no customer assigned
   if (code) {
-    const { error: claimError } = await db
+    const { error } = await db
       .from('plans')
       .update({ client_tg_id: user.id })
       .eq('code', code)
       .is('client_tg_id', null);
 
-    if (claimError) {
-      return Response.json(
-        { error: 'plan_claim_failed' },
-        { status: 500 }
-      );
+    if (error) {
+      console.error('PLAN_CLAIM_ERROR:', error);
+      return Response.json({ error: 'plan_claim_failed' }, { status: 500 });
     }
   }
 
-  // Find the customer's latest plan
+  // Check how many plans match this Telegram account
+  const { count: planCount, error: countError } = await db
+    .from('plans')
+    .select('id', { count: 'exact', head: true })
+    .eq('client_tg_id', String(user.id));
+
+  if (countError) {
+    console.error('PLAN_COUNT_ERROR:', countError);
+    return Response.json({ error: 'plan_count_failed' }, { status: 500 });
+  }
+
+  // Retrieve the latest matching plan
   const { data: plan, error: planError } = await db
     .from('plans')
     .select('*')
-    .eq('client_tg_id', user.id)
+    .eq('client_tg_id', String(user.id))
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (planError) {
     console.error('PLAN_LOOKUP_ERROR:', planError);
-
-    return Response.json(
-      { error: 'plan_lookup_failed' },
-      { status: 500 }
-    );
+    return Response.json({ error: 'plan_lookup_failed' }, { status: 500 });
   }
 
   let checkins = [];
@@ -61,35 +62,29 @@ export async function GET(req) {
 
     if (error) {
       console.error('CHECKIN_LOOKUP_ERROR:', error);
-
-      return Response.json(
-        { error: 'checkin_lookup_failed' },
-        { status: 500 }
-      );
+      return Response.json({ error: 'checkin_lookup_failed' }, { status: 500 });
     }
 
     checkins = data || [];
   }
 
+  const { count: customerCount } = await db
+    .from('customers')
+    .select('telegram_user_id', { count: 'exact', head: true })
+    .eq('telegram_user_id', String(user.id));
+
   return Response.json({
-    user: {
-      name: user.first_name,
-    },
+    user: { name: user.first_name },
     isAdvisor: isAdvisor(user),
     isOwner: isOwner(user),
-    plan: plan
-      ? { ...plan, advisor_tg_id: undefined }
-      : null,
+    plan: plan ? { ...plan, advisor_tg_id: undefined } : null,
     week: plan ? currentWeek(plan.created_at) : null,
     checkins,
     diagnostic: {
-  authentication: 'success',
-  planFound: !!plan,
-  customerMatch: await db
-    .from('customers')
-    .select('telegram_user_id', { count: 'exact', head: true })
-    .eq('telegram_user_id', user.id)
-    .then(({ count }) => count > 0),
-},
+      authentication: 'success',
+      customerMatch: (customerCount || 0) > 0,
+      planCount: planCount ?? 0,
+      planFound: !!plan,
+    },
   });
 }
