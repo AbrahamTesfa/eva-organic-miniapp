@@ -12,6 +12,29 @@ export default function RootLayout({ children }) {
       <body className={font.className}>
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         <style>{`
+          .assessmenthome{
+  background:linear-gradient(135deg,#edf3eb,#fff);
+  border-color:#dce6da;
+  padding:19px;
+}
+.assessmenthome h2{
+  font-size:21px;
+  margin:8px 0;
+}
+.assessmenttags{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:13px 0;
+}
+.assessmenttags span{
+  background:#e8eee7;
+  color:var(--green);
+  padding:5px 9px;
+  border-radius:20px;
+  font-size:10px;
+  font-weight:700;
+}
           :root{--green:#24543e;--deep:#173b2b;--gold:#a77b35;--cream:#f6f3e9;--ink:#25332a;--muted:#718075}
           *{box-sizing:border-box}html{background:#f8f7f1}body{margin:0;background:#f8f7f1;color:var(--ink);padding:16px 15px 105px;max-width:680px;margin-inline:auto;font-size:14px;line-height:1.55;min-height:100vh}
           header{padding:16px 4px 10px}h1{color:var(--deep);font-size:25px;line-height:1.2;margin:4px 0}header p{color:var(--muted);margin:6px 0 0}h2{color:var(--green);font-size:17px;margin:20px 0 9px}h3{margin:5px 0;font-size:15px}p{margin:8px 0}small,.muted{display:block;color:var(--muted);font-size:12px}
