@@ -3,6 +3,13 @@ import { useEffect, useState } from 'react';
 import C from '../../content/problems.json';
 
 const tgData = () => (typeof window !== 'undefined' ? window.Telegram?.WebApp?.initData || '' : '');
+const getTelegramStatus = () => {
+  if (typeof window === 'undefined') return 'Server';
+  const w = window.Telegram?.WebApp;
+  if (!w) return 'SDK NOT LOADED';
+  if (!w.initData) return 'INIT DATA MISSING';
+  return `INIT DATA RECEIVED (${w.initData.length} characters)`;
+};
 const call = (path, body) => fetch(path, { method: body ? 'POST' : 'GET', headers: { 'x-init-data': tgData(), 'content-type': 'application/json' }, body: body && JSON.stringify(body) }).then((r) => r.json());
 
 export default function Plan() {
