@@ -9,17 +9,6 @@ const tgData = () => {
   return window.Telegram?.WebApp?.initData || '';
 };
 
-const getTelegramStatus = () => {
-  if (typeof window === 'undefined') return 'Server';
-
-  const w = window.Telegram?.WebApp;
-
-  if (!w) return 'SDK NOT LOADED';
-  if (!w.initData) return 'INIT DATA MISSING';
-
-  return `INIT DATA RECEIVED (${w.initData.length} characters)`;
-};
-
 const call = async (path, body) => {
   const response = await fetch(path, {
     method: body ? 'POST' : 'GET',
@@ -47,7 +36,6 @@ const call = async (path, body) => {
 export default function Plan() {
   const [s, setS] = useState(null);
   const [row, setRow] = useState({});
-  const [tgStatus, setTgStatus] = useState('Checking...');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -55,8 +43,6 @@ export default function Plan() {
 
     w?.ready();
     w?.expand();
-
-    setTgStatus(getTelegramStatus());
 
     const code = new URLSearchParams(location.search).get('code');
 
@@ -126,95 +112,29 @@ export default function Plan() {
     return !!checkin?.wash;
   };
 
-  // Loading screen
+  // Loading
   if (!s) {
     return (
       <main>
-        <div className="card">
-          <b>Connection Diagnostic</b>
-          <p>Telegram: {tgStatus}</p>
-          <p>API status: Waiting...</p>
-          <p>Authentication: Waiting...</p>
-          <p>Customer match: Waiting...</p>
-          <p>Plan count: Waiting...</p>
-          <p>Retrieved rows: Waiting...</p>
-          <p>Plan found: Waiting...</p>
-        </div>
-
         <p>በመጫን ላይ…</p>
       </main>
     );
   }
 
-  // Permanent diagnostic card
-  const diagnostic = (
-    <div className="card">
-      <b>Connection Diagnostic</b>
-
-      <p>Telegram: {tgStatus}</p>
-
-      <p>API status: {s.httpStatus ?? 'Unknown'}</p>
-
-      <p>
-        Authentication: {
-          s.diagnostic?.authentication ||
-          (s.error === 'unauthorized'
-            ? 'failed'
-            : s.error
-              ? 'not confirmed'
-              : 'not reported')
-        }
-      </p>
-
-      <p>
-        Customer match: {
-          s.diagnostic?.customerMatch === undefined
-            ? 'Not reported'
-            : String(s.diagnostic.customerMatch)
-        }
-      </p>
-
-      <p>
-        Plan count: {
-          s.diagnostic?.planCount === undefined
-            ? 'Not reported'
-            : s.diagnostic.planCount
-        }
-      </p>
-
-      <p>
-        Retrieved rows: {
-          s.diagnostic?.retrievedRows === undefined
-            ? 'Not reported'
-            : s.diagnostic.retrievedRows
-        }
-      </p>
-
-      <p>
-        Plan found: {
-          s.diagnostic?.planFound === undefined
-            ? 'Not reported'
-            : String(s.diagnostic.planFound)
-        }
-      </p>
-
-      {s.error && <p>API error: {s.error}</p>}
-    </div>
-  );
-
-  // API error
+  // Error
   if (s.error || s.httpStatus >= 400) {
     return (
       <main>
         <header>
-          <h1>Connection Diagnostic</h1>
-          <p>We are checking your Hair Plan connection.</p>
+          <h1>My Hair Plan</h1>
+          <p>We couldn't load your Hair Plan.</p>
         </header>
 
-        {diagnostic}
-
         <div className="card">
-          ይህን መተግበሪያ በTelegram ውስጥ ይክፈቱ።
+          <b>Connection problem</b>
+          <p>
+            እባክዎ Telegram ውስጥ እንደገና ይክፈቱ።
+          </p>
         </div>
       </main>
     );
@@ -222,8 +142,6 @@ export default function Plan() {
 
   return (
     <main>
-      {diagnostic}
-
       <header>
         <span className="eyebrow">YOUR PERSONAL ROUTINE</span>
         <h1>My Hair Plan</h1>
