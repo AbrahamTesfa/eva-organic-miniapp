@@ -11,7 +11,7 @@ const tgData = () => {
 
 const getTelegramStatus = () => {
   if (typeof window === 'undefined') return 'Server';
-  
+
   const w = window.Telegram?.WebApp;
 
   if (!w) return 'SDK NOT LOADED';
@@ -30,7 +30,13 @@ const call = async (path, body) => {
     body: body ? JSON.stringify(body) : undefined,
   });
 
-  const data = await response.json();
+  let data;
+
+  try {
+    data = await response.json();
+  } catch {
+    data = { error: 'invalid_server_response' };
+  }
 
   return {
     ...data,
@@ -42,6 +48,7 @@ export default function Plan() {
   const [s, setS] = useState(null);
   const [row, setRow] = useState({});
   const [tgStatus, setTgStatus] = useState('Checking...');
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const w = window.Telegram?.WebApp;
@@ -53,71 +60,96 @@ export default function Plan() {
 
     const code = new URLSearchParams(location.search).get('code');
 
-    call('/api/me' + (code ? `?code=${code}` : ''))
+    call('/api/me' + (code ? `?code=${encodeURIComponent(code)}` : ''))
       .then((d) => {
         setS(d);
 
         if (!d.error) {
-          const cur = (d.checkins || []).find(
+          const current = (d.checkins || []).find(
             (c) => c.week === d.week
           );
 
-          setRow(cur || {});
+          setRow(current || {});
         }
       })
       .catch(() => {
-        setS({ error: 'request_failed', httpStatus: 0 });
+        setS({
+          error: 'request_failed',
+          httpStatus: 0,
+        });
       });
   }, []);
 
-  const toggle = async (k) => {
+  const toggle = async (key) => {
+    if (saving || !s?.plan) return;
+
+    const previous = row;
+
     const next = {
       ...row,
-      [k]: !row[k],
+      [key]: !row[key],
       week: s.week,
     };
 
     setRow(next);
+    setSaving(true);
 
     try {
       const result = await call('/api/checkin', next);
 
-      if (result.error) {
-        setRow(row);
+      if (result.error || result.httpStatus >= 400) {
+        setRow(previous);
         return;
       }
 
-      setS((p) => ({
-        ...p,
+      setS((current) => ({
+        ...current,
         checkins: [
-          ...(p.checkins || []).filter((c) => c.week !== p.week),
+          ...(current.checkins || []).filter(
+            (c) => c.week !== current.week
+          ),
           next,
         ],
       }));
     } catch {
-      setRow(row);
+      setRow(previous);
+    } finally {
+      setSaving(false);
     }
   };
 
-  const done = (w) => {
-    const c = (s?.checkins || []).find((x) => x.week === w);
-    return c && c.wash;
+  const done = (week) => {
+    const checkin = (s?.checkins || []).find(
+      (item) => item.week === week
+    );
+
+    return !!checkin?.wash;
   };
 
+  // Loading
   if (!s) {
     return (
       <main>
         <div className="card">
-          Telegram connection: {tgStatus}
+          <b>Telegram connection</b>
+          <p>{tgStatus}</p>
+          <p>Waiting for server response...</p>
         </div>
+
         <p>በመጫን ላይ…</p>
       </main>
     );
   }
 
-  if (s.error) {
+  // Authentication or server error
+  if (s.error || s.httpStatus >= 400) {
     return (
       <main>
+        <header>
+          <h1>Connection Diagnostic</h1>
+          <p>We are checking your Hair Plan connection.</p>
+        </header>
+
         <div className="card">
           <b>Telegram connection</b>
           <p>{tgStatus}</p>
@@ -125,7 +157,7 @@ export default function Plan() {
 
         <div className="card">
           <b>API response</b>
-          <p>{s.error}</p>
+          <p>{s.error || 'Unknown error'}</p>
           <p>HTTP status: {s.httpStatus}</p>
         </div>
 
@@ -138,10 +170,6 @@ export default function Plan() {
 
   return (
     <main>
-      <div className="card">
-        Telegram connection: {tgStatus}
-      </div>
-
       <header>
         <span className="eyebrow">YOUR PERSONAL ROUTINE</span>
         <h1>My Hair Plan</h1>
@@ -150,14 +178,19 @@ export default function Plan() {
 
       {!s.plan ? (
         <div className="card">
-          እቅድ ገና አልተሰጠዎትም።
-          አማካሪዎ የላከልዎትን ሊንክ ይክፈቱ።
+          <b>No plan assigned yet</b>
+          <p>
+            እቅድ ገና አልተሰጠዎትም።
+            አማካሪዎ የላከልዎትን ሊንክ ይክፈቱ።
+          </p>
         </div>
       ) : (
         <>
           <div className="card planpreview">
             <b>{s.plan.client_name}</b>
-            <span className="weekpill">Week {s.week} / 12</span>
+            <span className="weekpill">
+              Week {s.week} / 12
+            </span>
             <p>የእርስዎ የግል እቅድ</p>
           </div>
 
@@ -181,6 +214,7 @@ export default function Plan() {
             ዘዴ: <b>{s.plan.method}</b>
             {' • '}
             Wash Day: በየ <b>{s.plan.wash_every_days}</b> ቀን
+
             {s.plan.note && <p>{s.plan.note}</p>}
           </div>
 
@@ -192,14 +226,15 @@ export default function Plan() {
               ['loc', 'LOC/LCO ተተግብሯል'],
               ['massage', 'ማሳጅ ተደርጓል (ያለ ጥፍር)'],
               ['scalp_ok', 'የቆዳ ምቾት ተረጋግጧል'],
-            ].map(([k, t]) => (
-              <label key={k}>
+            ].map(([key, label]) => (
+              <label key={key}>
                 <input
                   type="checkbox"
-                  checked={!!row[k]}
-                  onChange={() => toggle(k)}
+                  checked={!!row[key]}
+                  disabled={saving}
+                  onChange={() => toggle(key)}
                 />
-                {t}
+                {label}
               </label>
             ))}
           </div>
@@ -207,15 +242,15 @@ export default function Plan() {
           <h2>12 ሳምንት እድገት</h2>
 
           <div className="weeks">
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((w) => (
+            {Array.from({ length: 12 }, (_, i) => i + 1).map((week) => (
               <div
-                key={w}
-                className={`wk ${done(w) ? 'done' : ''} ${
-                  w === s.week ? 'now' : ''
+                key={week}
+                className={`wk ${done(week) ? 'done' : ''} ${
+                  week === s.week ? 'now' : ''
                 }`}
               >
-                {w}
-                {[4, 8, 12].includes(w) && <small>📷</small>}
+                {week}
+                {[4, 8, 12].includes(week) && <small>📷</small>}
               </div>
             ))}
           </div>
@@ -223,8 +258,8 @@ export default function Plan() {
           <div className="card warn">
             <b>ወደ ሐኪም ይሂዱ:</b>
             <ul>
-              {C.redFlags.map((r) => (
-                <li key={r}>{r}</li>
+              {C.redFlags.map((item) => (
+                <li key={item}>{item}</li>
               ))}
             </ul>
           </div>
