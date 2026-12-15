@@ -3,8 +3,12 @@
 
 import { useEffect, useState } from 'react';
 
-const headers = () => ({
+const authHeaders = () => ({
   'x-init-data': window.Telegram?.WebApp?.initData || '',
+});
+
+const jsonHeaders = () => ({
+  ...authHeaders(),
   'content-type': 'application/json',
 });
 
@@ -24,6 +28,9 @@ export default function Admin() {
   const [orders, setOrders] = useState([]);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [image, setImage] = useState(null);
+  const [preview, setPreview] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -31,7 +38,7 @@ export default function Admin() {
 
     try {
       const response = await fetch('/api/admin/products', {
-        headers: headers(),
+        headers: authHeaders(),
         cache: 'no-store',
       });
 
@@ -41,7 +48,7 @@ export default function Admin() {
         setProducts([]);
         setErr(
           `${data.error || 'Product loading failed'}: ${
-            data.details || 'No details provided'
+            data.details || 'No details'
           } (${data.code || response.status})`
         );
       } else {
@@ -49,7 +56,7 @@ export default function Admin() {
       }
 
       const orderResponse = await fetch('/api/admin/orders', {
-        headers: headers(),
+        headers: authHeaders(),
         cache: 'no-store',
       });
 
@@ -59,7 +66,7 @@ export default function Admin() {
         setOrders(orderData.orders || []);
       }
     } catch (error) {
-      setErr(error.message || 'Network error while loading products');
+      setErr(error.message || 'Network error');
     } finally {
       setLoading(false);
     }
@@ -70,36 +77,94 @@ export default function Admin() {
     load();
   }, []);
 
+  const chooseImage = (e) => {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setErr('Choose a JPG, PNG or WEBP image.');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErr('Image must be smaller than 5 MB.');
+      return;
+    }
+
+    setImage(file);
+    setPreview(URL.createObjectURL(file));
+    setErr('');
+  };
+
+  const uploadImage = async () => {
+    if (!image) return form.image_url;
+
+    const data = new FormData();
+    data.append('file', image);
+
+    const response = await fetch('/api/admin/upload', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: data,
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || 'Image upload failed');
+    }
+
+    return result.image_url;
+  };
+
   const save = async () => {
+    setSaving(true);
     setErr('');
 
     try {
+      const imageUrl = await uploadImage();
+
       const response = await fetch('/api/admin/products', {
         method: 'POST',
-        headers: headers(),
-        body: JSON.stringify(form),
+        headers: jsonHeaders(),
+        body: JSON.stringify({
+          ...form,
+          image_url: imageUrl,
+        }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        setErr(data.details || data.error || 'Could not save product');
-        return;
+        throw new Error(data.details || data.error || 'Could not save product');
       }
 
       setForm(blank);
+      setImage(null);
+      setPreview('');
       setErr('Product saved successfully.');
+
       await load();
     } catch (error) {
-      setErr(error.message || 'Network error while saving');
+      setErr(error.message || 'Something went wrong');
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const clearForm = () => {
+    setForm(blank);
+    setImage(null);
+    setPreview('');
+    setErr('');
   };
 
   const updateStatus = async (id, value) => {
     try {
       await fetch('/api/admin/orders', {
         method: 'PATCH',
-        headers: headers(),
+        headers: jsonHeaders(),
         body: JSON.stringify({ id, status: value }),
       });
 
@@ -162,13 +227,28 @@ export default function Admin() {
           }
         />
 
+        <h3>Product image</h3>
+
         <input
-          placeholder="Image URL (optional)"
-          value={form.image_url}
-          onChange={(e) =>
-            setForm({ ...form, image_url: e.target.value })
-          }
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={chooseImage}
         />
+
+        {(preview || form.image_url) && (
+          <div style={{ marginTop: 12 }}>
+            <img
+              src={preview || form.image_url}
+              alt="Product preview"
+              style={{
+                width: '180px',
+                height: '180px',
+                objectFit: 'cover',
+                borderRadius: '14px',
+              }}
+            />
+          </div>
+        )}
 
         <label>
           <input
@@ -181,11 +261,14 @@ export default function Admin() {
           Active in shop
         </label>
 
-        <button onClick={save}>Save product</button>
+        <button onClick={save} disabled={saving}>
+          {saving ? 'Saving...' : 'Save product'}
+        </button>
 
         <button
           className="secondary"
-          onClick={() => setForm(blank)}
+          onClick={clearForm}
+          disabled={saving}
         >
           Clear form
         </button>
@@ -195,12 +278,21 @@ export default function Admin() {
 
       {loading && <p>Loading products...</p>}
 
-      {!loading && products.length === 0 && (
-        <p>No products found yet.</p>
-      )}
-
       {products.map((product) => (
         <div className="card" key={product.id}>
+          {product.image_url && (
+            <img
+              src={product.image_url}
+              alt={product.name}
+              style={{
+                width: '70px',
+                height: '70px',
+                objectFit: 'cover',
+                borderRadius: '10px',
+              }}
+            />
+          )}
+
           <b>{product.name}</b>
           {' — '}
           {product.price_etb} ETB · Stock {product.stock}
@@ -209,7 +301,11 @@ export default function Admin() {
 
           <button
             className="secondary"
-            onClick={() => setForm({ ...product })}
+            onClick={() => {
+              setForm({ ...product });
+              setImage(null);
+              setPreview('');
+            }}
           >
             Edit
           </button>
