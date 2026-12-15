@@ -12,6 +12,60 @@ export default function RootLayout({ children }) {
       <body className={font.className}>
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
         <style>{`
+
+        
+.bottomnav {
+  position: fixed;
+  z-index: 100;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 680px);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  padding: 9px 8px calc(9px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.97);
+  border-top: 1px solid #e8eee4;
+  box-shadow: 0 -5px 20px rgba(25, 65, 35, 0.05);
+  backdrop-filter: blur(16px);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 68px;
+  border-radius: 15px;
+  color: #849087;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.tabicon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tabicon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.tab.active {
+  color: #185b35;
+  background: #eaf2e5;
+  font-weight: 800;
+}
+
+.tab:active {
+  transform: scale(0.96);
+}
+
           .assessmenthome{
   background:linear-gradient(135deg,#edf3eb,#fff);
   border-color:#dce6da;
