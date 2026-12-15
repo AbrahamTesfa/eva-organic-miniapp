@@ -1,2 +1,260 @@
-'use client';import{useEffect,useState}from'react';const h=()=>({'x-init-data':window.Telegram?.WebApp?.initData||'','content-type':'application/json'});const blank={name:'',description:'',category:'Hair care',price_etb:'',stock:'',image_url:'',is_active:true};
-export default function Admin(){const[f,setF]=useState(blank),[products,setProducts]=useState([]),[orders,setOrders]=useState([]),[err,setErr]=useState('');const load=()=>{fetch('/api/admin/products',{headers:h()}).then(r=>r.json()).then(d=>{setProducts(d.products||[]);if(d.error)setErr(d.error)});fetch('/api/admin/orders',{headers:h()}).then(r=>r.json()).then(d=>setOrders(d.orders||[]));};useEffect(()=>{window.Telegram?.WebApp?.ready();load()},[]);const save=async()=>{const r=await fetch('/api/admin/products',{method:'POST',headers:h(),body:JSON.stringify(f)});const d=await r.json();if(!r.ok){setErr(d.error||'Could not save');return;}setF(blank);setErr('Saved');load()};const status=async(id,value)=>{await fetch('/api/admin/orders',{method:'PATCH',headers:h(),body:JSON.stringify({id,status:value})});load()};return <main><h1>Eva Organic Admin</h1>{err&&<p>{err}</p>}<div className="card"><h2>{f.id?'Edit product':'Add product'}</h2><input placeholder="Product name" value={f.name} onChange={e=>setF({...f,name:e.target.value})}/><textarea placeholder="Description" value={f.description} onChange={e=>setF({...f,description:e.target.value})}/><input placeholder="Category" value={f.category} onChange={e=>setF({...f,category:e.target.value})}/><input type="number" min="0" placeholder="Price (ETB)" value={f.price_etb} onChange={e=>setF({...f,price_etb:e.target.value})}/><input type="number" min="0" placeholder="Stock quantity" value={f.stock} onChange={e=>setF({...f,stock:e.target.value})}/><input placeholder="Image URL (optional)" value={f.image_url} onChange={e=>setF({...f,image_url:e.target.value})}/><label><input type="checkbox" checked={f.is_active} onChange={e=>setF({...f,is_active:e.target.checked})}/> Active in shop</label><button onClick={save}>Save product</button><button className="secondary" onClick={()=>setF(blank)}>Clear form</button></div><h2>Inventory</h2>{products.map(p=><div className="card" key={p.id}><b>{p.name}</b> — {p.price_etb} ETB · Stock {p.stock} · {p.is_active?'Active':'Hidden'}<button className="secondary" onClick={()=>setF({...p})}>Edit</button></div>)}<h2>Orders</h2>{orders.map(o=><div className="card" key={o.id}><b>{o.customer_name}</b> · {o.phone}<p>{o.delivery_address}</p><p>{o.total_etb} ETB · {o.payment_method}</p>{(o.order_items||[]).map(i=><small key={i.id}>{i.product_name} × {i.quantity}<br/></small>)}<select value={o.status} onChange={e=>status(o.id,e.target.value)}>{['pending','confirmed','processing','shipped','delivered','cancelled'].map(x=><option key={x}>{x}</option>)}</select></div>)}</main>}
+
+'use client';
+
+import { useEffect, useState } from 'react';
+
+const headers = () => ({
+  'x-init-data': window.Telegram?.WebApp?.initData || '',
+  'content-type': 'application/json',
+});
+
+const blank = {
+  name: '',
+  description: '',
+  category: 'Hair care',
+  price_etb: '',
+  stock: '',
+  image_url: '',
+  is_active: true,
+};
+
+export default function Admin() {
+  const [form, setForm] = useState(blank);
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [err, setErr] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    setErr('');
+
+    try {
+      const response = await fetch('/api/admin/products', {
+        headers: headers(),
+        cache: 'no-store',
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        setProducts([]);
+        setErr(
+          `${data.error || 'Product loading failed'}: ${
+            data.details || 'No details provided'
+          } (${data.code || response.status})`
+        );
+      } else {
+        setProducts(data.products || []);
+      }
+
+      const orderResponse = await fetch('/api/admin/orders', {
+        headers: headers(),
+        cache: 'no-store',
+      });
+
+      const orderData = await orderResponse.json();
+
+      if (orderResponse.ok) {
+        setOrders(orderData.orders || []);
+      }
+    } catch (error) {
+      setErr(error.message || 'Network error while loading products');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    window.Telegram?.WebApp?.ready();
+    load();
+  }, []);
+
+  const save = async () => {
+    setErr('');
+
+    try {
+      const response = await fetch('/api/admin/products', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify(form),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setErr(data.details || data.error || 'Could not save product');
+        return;
+      }
+
+      setForm(blank);
+      setErr('Product saved successfully.');
+      await load();
+    } catch (error) {
+      setErr(error.message || 'Network error while saving');
+    }
+  };
+
+  const updateStatus = async (id, value) => {
+    try {
+      await fetch('/api/admin/orders', {
+        method: 'PATCH',
+        headers: headers(),
+        body: JSON.stringify({ id, status: value }),
+      });
+
+      await load();
+    } catch (error) {
+      setErr(error.message || 'Could not update order');
+    }
+  };
+
+  return (
+    <main>
+      <h1>Eva Organic Admin</h1>
+
+      {err && <p>{err}</p>}
+
+      <div className="card">
+        <h2>{form.id ? 'Edit product' : 'Add product'}</h2>
+
+        <input
+          placeholder="Product name"
+          value={form.name}
+          onChange={(e) =>
+            setForm({ ...form, name: e.target.value })
+          }
+        />
+
+        <textarea
+          placeholder="Description"
+          value={form.description}
+          onChange={(e) =>
+            setForm({ ...form, description: e.target.value })
+          }
+        />
+
+        <input
+          placeholder="Category"
+          value={form.category}
+          onChange={(e) =>
+            setForm({ ...form, category: e.target.value })
+          }
+        />
+
+        <input
+          type="number"
+          min="0"
+          placeholder="Price (ETB)"
+          value={form.price_etb}
+          onChange={(e) =>
+            setForm({ ...form, price_etb: e.target.value })
+          }
+        />
+
+        <input
+          type="number"
+          min="0"
+          placeholder="Stock quantity"
+          value={form.stock}
+          onChange={(e) =>
+            setForm({ ...form, stock: e.target.value })
+          }
+        />
+
+        <input
+          placeholder="Image URL (optional)"
+          value={form.image_url}
+          onChange={(e) =>
+            setForm({ ...form, image_url: e.target.value })
+          }
+        />
+
+        <label>
+          <input
+            type="checkbox"
+            checked={form.is_active}
+            onChange={(e) =>
+              setForm({ ...form, is_active: e.target.checked })
+            }
+          />
+          Active in shop
+        </label>
+
+        <button onClick={save}>Save product</button>
+
+        <button
+          className="secondary"
+          onClick={() => setForm(blank)}
+        >
+          Clear form
+        </button>
+      </div>
+
+      <h2>Inventory</h2>
+
+      {loading && <p>Loading products...</p>}
+
+      {!loading && products.length === 0 && (
+        <p>No products found yet.</p>
+      )}
+
+      {products.map((product) => (
+        <div className="card" key={product.id}>
+          <b>{product.name}</b>
+          {' — '}
+          {product.price_etb} ETB · Stock {product.stock}
+          {' · '}
+          {product.is_active ? 'Active' : 'Hidden'}
+
+          <button
+            className="secondary"
+            onClick={() => setForm({ ...product })}
+          >
+            Edit
+          </button>
+        </div>
+      ))}
+
+      <h2>Orders</h2>
+
+      {orders.map((order) => (
+        <div className="card" key={order.id}>
+          <b>{order.customer_name}</b> · {order.phone}
+
+          <p>{order.delivery_address}</p>
+          <p>
+            {order.total_etb} ETB · {order.payment_method}
+          </p>
+
+          {(order.order_items || []).map((item) => (
+            <small key={item.id}>
+              {item.product_name} × {item.quantity}
+              <br />
+            </small>
+          ))}
+
+          <select
+            value={order.status}
+            onChange={(e) =>
+              updateStatus(order.id, e.target.value)
+            }
+          >
+            {[
+              'pending',
+              'confirmed',
+              'processing',
+              'shipped',
+              'delivered',
+              'cancelled',
+            ].map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </div>
+      ))}
+    </main>
+  );
+}
