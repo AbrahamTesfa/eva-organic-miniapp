@@ -93,21 +93,42 @@ export default function Home() {
     <main className="eva-home">
 
       {/* BRAND HEADER */}
-      <div className="eva-topbar">
-        <a href="/" className="eva-brand">
-          <span className="eva-brand-icon">❧</span>
-          <span>
-            <b>Eva</b>
-            <small>Organic</small>
-          </span>
-        </a>
+ 
+<div className="eva-topbar">
+  <a href="/" className="eva-brand">
+    <img
+      src="/eva-organic-logo.jpg"
+      alt="Eva Organic"
+      className="eva-brand-logo"
+    />
 
-        <a href="/profile" className="eva-account" aria-label="My account">
-          ◉
-        </a>
-      </div>
+    <span className="eva-brand-copy">
+      <b>Eva Organic</b>
+      <small>Nature's Touch for Hair &amp; Skin</small>
+    </span>
+  </a>
 
-      {/* WELCOME SECTION */}
+  <a
+    href="/profile"
+    className="eva-account"
+    aria-label="My account"
+  >
+    <svg
+      width="23"
+      height="23"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20a7 7 0 0 1 14 0" />
+    </svg>
+  </a>
+</div>
+ {/*HOME SECTION */}
       <section className="eva-welcome">
         <div className="eva-welcome-copy">
           <span className="eva-eyebrow">YOUR HAIR-CARE SPACE</span>
