@@ -434,57 +434,62 @@ export default function Home() {
           font-size: 42px;
         }
 
-        .eva-topbar {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 24px;
-        }
+        
+.eva-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding: 8px 2px;
+}
 
-        .eva-brand {
-          display: flex;
-          align-items: center;
-          gap: 9px;
-          text-decoration: none;
-          color: var(--forest);
-        }
+.eva-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  text-decoration: none;
+  color: #14532d;
+}
 
-        .eva-brand-icon {
-          display: grid;
-          place-items: center;
-          width: 38px;
-          height: 38px;
-          border-radius: 50%;
-          background: #dcebc9;
-          font-size: 26px;
-        }
+.eva-brand-logo {
+  width: 82px;
+  height: 82px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
 
-        .eva-brand b,
-        .eva-brand small {
-          display: block;
-          line-height: 1.05;
-        }
+.eva-brand-copy {
+  display: grid;
+  gap: 5px;
+}
 
-        .eva-brand b {
-          font-size: 17px;
-        }
+.eva-brand-copy b {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
 
-        .eva-brand small {
-          font-size: 12px;
-          font-weight: 600;
-        }
+.eva-brand-copy small {
+  font-size: 10px;
+  color: #758274;
+  line-height: 1.4;
+}
 
-        .eva-account {
-          display: grid;
-          place-items: center;
-          width: 38px;
-          height: 38px;
-          border: 1px solid #b8cbb1;
-          border-radius: 50%;
-          color: var(--forest);
-          font-size: 23px;
-          text-decoration: none;
-        }
+.eva-account {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #eaf2e5;
+  color: #14532d;
+  text-decoration: none;
+}
+
 
         .eva-welcome {
           position: relative;
