@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 
 export default function Shop() {
-  const [result, setResult] = useState(null);
+  const [items, setItems] = useState([]);
   const [cart, setCart] = useState({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,19 +25,24 @@ export default function Shop() {
         const data = await r.json();
 
         if (!r.ok) {
-          throw new Error(data.error || `API error: ${r.status}`);
+          throw new Error(data.error || 'Could not load products.');
         }
 
-        setResult(data);
+        setItems(data.products || []);
       })
-      .catch((e) => setErr(e.message))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        setErr(e.message || 'Could not load shop.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
-  const products = result?.active_products || result?.products || [];
-
   const add = (id) => {
-    setCart((p) => ({ ...p, [id]: (p[id] || 0) + 1 }));
+    setCart((p) => ({
+      ...p,
+      [id]: (p[id] || 0) + 1,
+    }));
   };
 
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -62,17 +67,15 @@ export default function Shop() {
       </div>
 
       {loading && <p>Loading products...</p>}
-      {err && <p>SHOP ERROR: {err}</p>}
 
-      {result && (
-        <p>
-          All products: {result.all_count ?? 'N/A'} |
-          Active products: {result.active_count ?? 'N/A'}
-        </p>
+      {err && <p>{err}</p>}
+
+      {!loading && !err && items.length === 0 && (
+        <p>No products are currently available.</p>
       )}
 
       <section className="products">
-        {products.map((p) => (
+        {items.map((p) => (
           <article className="product" key={p.id}>
             {p.image_url ? (
               <img src={p.image_url} alt={p.name} />
@@ -84,9 +87,15 @@ export default function Shop() {
             <h3>{p.name}</h3>
             <p>{p.description}</p>
             <b>{Number(p.price_etb).toLocaleString()} ETB</b>
-            <small>{p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}</small>
 
-            <button disabled={!p.stock} onClick={() => add(p.id)}>
+            <small>
+              {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
+            </small>
+
+            <button
+              disabled={!p.stock}
+              onClick={() => add(p.id)}
+            >
               Add to cart
             </button>
           </article>
