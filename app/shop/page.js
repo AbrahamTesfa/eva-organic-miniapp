@@ -3,13 +3,8 @@
 
 import { useEffect, useState } from 'react';
 
-const headers = () => ({
-  'x-init-data': window.Telegram?.WebApp?.initData || '',
-  'content-type': 'application/json',
-});
-
 export default function Shop() {
-  const [items, setItems] = useState([]);
+  const [result, setResult] = useState(null);
   const [cart, setCart] = useState({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -17,30 +12,32 @@ export default function Shop() {
   useEffect(() => {
     window.Telegram?.WebApp?.ready();
 
-    fetch('/api/products', { headers: headers() })
+    const initData = window.Telegram?.WebApp?.initData || '';
+
+    fetch('/api/products', {
+      headers: {
+        'x-init-data': initData,
+        'content-type': 'application/json',
+      },
+      cache: 'no-store',
+    })
       .then(async (r) => {
-        const d = await r.json();
+        const data = await r.json();
 
         if (!r.ok) {
-          throw new Error(d.error || `API error: ${r.status}`);
+          throw new Error(data.error || `API error: ${r.status}`);
         }
 
-        setItems(d.products || []);
-        setErr(`API OK — ${d.count ?? d.products?.length ?? 0} products received`);
+        setResult(data);
       })
-      .catch((e) => {
-        setErr(`SHOP DEBUG: ${e.message}`);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
+      .catch((e) => setErr(e.message))
+      .finally(() => setLoading(false));
   }, []);
 
+  const products = result?.active_products || result?.products || [];
+
   const add = (id) => {
-    setCart((p) => ({
-      ...p,
-      [id]: (p[id] || 0) + 1,
-    }));
+    setCart((p) => ({ ...p, [id]: (p[id] || 0) + 1 }));
   };
 
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
@@ -65,15 +62,17 @@ export default function Shop() {
       </div>
 
       {loading && <p>Loading products...</p>}
+      {err && <p>SHOP ERROR: {err}</p>}
 
-      {err && <p>{err}</p>}
-
-      {!loading && items.length === 0 && (
-        <p>No products are currently displayed.</p>
+      {result && (
+        <p>
+          All products: {result.all_count ?? 'N/A'} |
+          Active products: {result.active_count ?? 'N/A'}
+        </p>
       )}
 
       <section className="products">
-        {items.map((p) => (
+        {products.map((p) => (
           <article className="product" key={p.id}>
             {p.image_url ? (
               <img src={p.image_url} alt={p.name} />
@@ -85,10 +84,7 @@ export default function Shop() {
             <h3>{p.name}</h3>
             <p>{p.description}</p>
             <b>{Number(p.price_etb).toLocaleString()} ETB</b>
-
-            <small>
-              {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}
-            </small>
+            <small>{p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}</small>
 
             <button disabled={!p.stock} onClick={() => add(p.id)}>
               Add to cart
