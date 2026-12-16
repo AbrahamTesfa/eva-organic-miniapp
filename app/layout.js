@@ -852,6 +852,138 @@ export default function RootLayout({ children }) {
   border-radius: 12px;
 }
 
+/* SHOPPING CART */
+.checkoutpage {
+  padding-bottom: 30px;
+}
+
+.checkoutpage h1 {
+  font-size: 25px;
+  margin: 12px 0 5px;
+}
+
+.checkoutpage h2 {
+  font-size: 17px;
+  margin-bottom: 15px;
+}
+
+.cartitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px 0;
+  border-bottom: 1px solid #e8ebe4;
+}
+
+.cartimage {
+  width: 82px;
+  min-width: 82px;
+  height: 92px;
+  background: #f5f7f2;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--green);
+}
+
+.cartimage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 5px;
+}
+
+.cartinfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.cartinfo strong {
+  font-size: 14px;
+}
+
+.cartinfo p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 5px 0 9px;
+}
+
+.cartquantity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cartquantity button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  margin: 0;
+  background: #edf3eb;
+  color: var(--green);
+  font-size: 18px;
+}
+
+.cartquantity button:disabled {
+  opacity: .35;
+}
+
+.cartremove {
+  width: auto;
+  padding: 4px 0;
+  margin-top: 7px;
+  background: transparent;
+  color: #a34d43;
+  font-size: 11px;
+}
+
+.cartsubtotal {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.carttotal {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 18px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.carttotal strong {
+  font-size: 19px;
+  color: var(--deep);
+}
+
+.checkoutpage textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.checkoutpage .card + .card {
+  margin-top: 16px;
+}
+
+@media (max-width: 380px) {
+  .cartimage {
+    width: 65px;
+    min-width: 65px;
+    height: 78px;
+  }
+
+  .cartitem {
+    gap: 8px;
+  }
+
+  .cartsubtotal {
+    font-size: 10px;
+  }
+}
+
         `}</style>
 
         {children}
