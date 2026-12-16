@@ -202,6 +202,9 @@ export default function Shop() {
 
             <small>{p.category}</small>
             <h3>{p.name}</h3>
+              <a className="productlink" href={`/shop/product/${p.id}`}>
+  View details →
+</a>
             <p>{p.description}</p>
 
             <b>{Number(p.price_etb).toLocaleString()} ETB</b>
