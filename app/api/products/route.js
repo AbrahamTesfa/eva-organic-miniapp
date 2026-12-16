@@ -16,7 +16,7 @@ export async function GET(req) {
   const { data, error } = await db
     .from('products')
     .select('id,name,description,category,price_etb,image_url,stock,is_active')
-    .eq('is_active', true)
+    
     .order('created_at', { ascending: false });
 
   if (error) {
