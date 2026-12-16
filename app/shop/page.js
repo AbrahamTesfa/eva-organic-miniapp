@@ -1,11 +1,14 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 export default function Shop() {
   const [items, setItems] = useState([]);
   const [cart, setCart] = useState({});
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [sort, setSort] = useState('newest');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -33,10 +36,55 @@ export default function Shop() {
       .catch((e) => {
         setErr(e.message || 'Could not load shop.');
       })
-      .finally(() => {
-        setLoading(false);
-      });
+      .finally(() => setLoading(false));
   }, []);
+
+  const categories = useMemo(() => {
+    return [
+      'All',
+      ...new Set(
+        items
+          .map((p) => p.category?.trim())
+          .filter(Boolean)
+      ),
+    ];
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    let result = [...items];
+
+    if (category !== 'All') {
+      result = result.filter(
+        (p) => p.category?.trim() === category
+      );
+    }
+
+    if (search.trim()) {
+      const term = search.trim().toLowerCase();
+
+      result = result.filter((p) =>
+        `${p.name || ''} ${p.description || ''} ${p.category || ''}`
+          .toLowerCase()
+          .includes(term)
+      );
+    }
+
+    if (sort === 'price-low') {
+      result.sort((a, b) => Number(a.price_etb) - Number(b.price_etb));
+    }
+
+    if (sort === 'price-high') {
+      result.sort((a, b) => Number(b.price_etb) - Number(a.price_etb));
+    }
+
+    if (sort === 'name') {
+      result.sort((a, b) =>
+        (a.name || '').localeCompare(b.name || '')
+      );
+    }
+
+    return result;
+  }, [items, category, search, sort]);
 
   const add = (id) => {
     setCart((p) => ({
@@ -53,32 +101,101 @@ export default function Shop() {
   };
 
   return (
-    <main>
-      <header>
-        <h1>Eva Organic Shop</h1>
-        <p>Hair care essentials, selected with care.</p>
+    <main className="storefront">
+      <header className="storeheader">
+        <span className="storeeyebrow">EVA ORGANIC COLLECTION</span>
+        <h1>Find your hair essentials.</h1>
+        <p>Thoughtfully selected care for your hair.</p>
       </header>
 
       <div className="shophead">
-        <h2>Shop products</h2>
+        <div>
+          <h2>Shop products</h2>
+          <small>{items.length} products available</small>
+        </div>
+
         <a className="buttonlink" href="/shop/checkout">
           Cart ({count})
         </a>
       </div>
 
-      {loading && <p>Loading products...</p>}
+      <div className="storesearch">
+        <span aria-hidden="true">⌕</span>
+        <input
+          type="search"
+          placeholder="Search products..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Search products"
+        />
+        {search && (
+          <button
+            type="button"
+            className="clearsearch"
+            onClick={() => setSearch('')}
+          >
+            ×
+          </button>
+        )}
+      </div>
 
-      {err && <p>{err}</p>}
+      <div className="storetools">
+        <div className="categorylist">
+          {categories.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className={`categorychip ${category === item ? 'selected' : ''}`}
+              onClick={() => setCategory(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
 
-      {!loading && !err && items.length === 0 && (
-        <p>No products are currently available.</p>
+        <div className="sortrow">
+          <span> {filteredItems.length} results </span>
+
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort products"
+          >
+            <option value="newest">Newest</option>
+            <option value="price-low">Price: Low to high</option>
+            <option value="price-high">Price: High to low</option>
+            <option value="name">Name: A to Z</option>
+          </select>
+        </div>
+      </div>
+
+      {loading && <p className="storemessage">Loading products...</p>}
+
+      {err && <p className="storemessage storeerror">{err}</p>}
+
+      {!loading && !err && filteredItems.length === 0 && (
+        <div className="storeempty">
+          <span>⌕</span>
+          <h3>No products found</h3>
+          <p>Try another search or category.</p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setSearch('');
+              setCategory('All');
+            }}
+          >
+            Clear filters
+          </button>
+        </div>
       )}
 
       <section className="products">
-        {items.map((p) => (
+        {filteredItems.map((p) => (
           <article className="product" key={p.id}>
             {p.image_url ? (
-              <img src={p.image_url} alt={p.name} />
+              <img src={p.image_url} alt={p.name} loading="lazy" />
             ) : (
               <div className="productplaceholder">Eva Organic</div>
             )}
@@ -86,6 +203,7 @@ export default function Shop() {
             <small>{p.category}</small>
             <h3>{p.name}</h3>
             <p>{p.description}</p>
+
             <b>{Number(p.price_etb).toLocaleString()} ETB</b>
 
             <small>
@@ -96,15 +214,17 @@ export default function Shop() {
               disabled={!p.stock}
               onClick={() => add(p.id)}
             >
-              Add to cart
+              {cart[p.id] ? `Add more (${cart[p.id]})` : 'Add to cart'}
             </button>
           </article>
         ))}
       </section>
 
-      <button disabled={!count} onClick={checkout}>
-        Continue to checkout ({count})
-      </button>
+      {count > 0 && (
+        <button className="storecheckout" onClick={checkout}>
+          View cart · {count} items
+        </button>
+      )}
     </main>
   );
 }
