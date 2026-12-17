@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export default function Shop() {
   const [items, setItems] = useState([]);
@@ -11,44 +11,67 @@ export default function Shop() {
   const [sort, setSort] = useState('newest');
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const loadProducts = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
+    else setLoading(true);
+
+    setErr('');
+
+    try {
+      const initData = window.Telegram?.WebApp?.initData || '';
+
+      const response = await fetch('/api/products', {
+        headers: {
+          'x-init-data': initData,
+          'content-type': 'application/json',
+        },
+        cache: 'no-store',
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not load products.');
+      }
+
+      setItems(data.products || []);
+    } catch (error) {
+      setErr(error.message || 'Could not load shop.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
     window.Telegram?.WebApp?.ready();
 
-    const initData = window.Telegram?.WebApp?.initData || '';
+    loadProducts();
 
-    fetch('/api/products', {
-      headers: {
-        'x-init-data': initData,
-        'content-type': 'application/json',
-      },
-      cache: 'no-store',
-    })
-      .then(async (r) => {
-        const data = await r.json();
+    const handleFocus = () => loadProducts(true);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadProducts(true);
+      }
+    };
 
-        if (!r.ok) {
-          throw new Error(data.error || 'Could not load products.');
-        }
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibility);
 
-        setItems(data.products || []);
-      })
-      .catch((e) => {
-        setErr(e.message || 'Could not load shop.');
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [loadProducts]);
 
-  const categories = useMemo(() => {
-    return [
-      'All',
-      ...new Set(
-        items
-          .map((p) => p.category?.trim())
-          .filter(Boolean)
-      ),
-    ];
-  }, [items]);
+  const categories = useMemo(() => [
+    'All',
+    ...new Set(
+      items.map((p) => p.category?.trim()).filter(Boolean)
+    ),
+  ], [items]);
 
   const filteredItems = useMemo(() => {
     let result = [...items];
@@ -114,9 +137,20 @@ export default function Shop() {
           <small>{items.length} products available</small>
         </div>
 
-        <a className="buttonlink" href="/shop/checkout">
-          Cart ({count})
-        </a>
+        <div>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => loadProducts(true)}
+            disabled={refreshing}
+          >
+            {refreshing ? 'Refreshing...' : '↻ Refresh'}
+          </button>
+
+          <a className="buttonlink" href="/shop/checkout">
+            Cart ({count})
+          </a>
+        </div>
       </div>
 
       <div className="storesearch">
@@ -154,8 +188,7 @@ export default function Shop() {
         </div>
 
         <div className="sortrow">
-          <span> {filteredItems.length} results </span>
-
+          <span>{filteredItems.length} results</span>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value)}
@@ -170,7 +203,6 @@ export default function Shop() {
       </div>
 
       {loading && <p className="storemessage">Loading products...</p>}
-
       {err && <p className="storemessage storeerror">{err}</p>}
 
       {!loading && !err && filteredItems.length === 0 && (
@@ -202,11 +234,10 @@ export default function Shop() {
 
             <small>{p.category}</small>
             <h3>{p.name}</h3>
-              <a className="productlink" href={`/shop/product/${p.id}`}>
-  View details →
-</a>
+            <a className="productlink" href={`/shop/product/${p.id}`}>
+              View details →
+            </a>
             <p>{p.description}</p>
-
             <b>{Number(p.price_etb).toLocaleString()} ETB</b>
 
             <small>
