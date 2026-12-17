@@ -1259,7 +1259,40 @@ export default function RootLayout({ children }) {
     flex-direction: column;
   }
 }
+.salesdashboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 28px;
+}
 
+.salescard {
+  background: white;
+  border: 1px solid #e5e9e3;
+  border-radius: 16px;
+  padding: 18px 14px;
+  min-width: 0;
+}
+
+.salescard small {
+  display: block;
+  color: #718071;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .6px;
+}
+
+.salescard h2 {
+  margin: 12px 0 5px;
+  color: #214b35;
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+
+.salescard span {
+  color: #788478;
+  font-size: 12px;
+}
         `}</style>
 
         {children}
