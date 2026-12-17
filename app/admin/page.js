@@ -259,6 +259,25 @@ export default function Admin() {
     return counts;
   }, [orders]);
 
+  // SALES DASHBOARD
+  const salesStats = useMemo(() => {
+    const deliveredOrders = orders.filter(
+      (order) => order.status === 'delivered'
+    );
+
+    return {
+      totalOrders: orders.length,
+      revenue: deliveredOrders.reduce(
+        (sum, order) => sum + Number(order.total_etb || 0),
+        0
+      ),
+      pending: orders.filter(
+        (order) => order.status === 'pending'
+      ).length,
+      delivered: deliveredOrders.length,
+    };
+  }, [orders]);
+
   return (
     <main className="eva-admin">
 
@@ -274,6 +293,34 @@ export default function Admin() {
       </header>
 
       {err && <div className="adminmessage">{err}</div>}
+
+      {/* SALES DASHBOARD */}
+
+      <section className="salesdashboard">
+        <div className="salescard">
+          <small>TOTAL ORDERS</small>
+          <h2>{salesStats.totalOrders}</h2>
+          <span>All orders</span>
+        </div>
+
+        <div className="salescard">
+          <small>DELIVERED REVENUE</small>
+          <h2>{money(salesStats.revenue)} Br</h2>
+          <span>Completed deliveries</span>
+        </div>
+
+        <div className="salescard">
+          <small>PENDING ORDERS</small>
+          <h2>{salesStats.pending}</h2>
+          <span>Awaiting confirmation</span>
+        </div>
+
+        <div className="salescard">
+          <small>DELIVERED ORDERS</small>
+          <h2>{salesStats.delivered}</h2>
+          <span>Successfully delivered</span>
+        </div>
+      </section>
 
       {/* PRODUCT MANAGEMENT */}
 
