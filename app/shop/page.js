@@ -22,7 +22,7 @@ export default function Shop() {
     try {
       const initData = window.Telegram?.WebApp?.initData || '';
 
-      const response = await fetch('/api/products', {
+      const response = await fetch(`/api/products?t=${Date.now()}`, {
         headers: {
           'x-init-data': initData,
           'content-type': 'application/json',
