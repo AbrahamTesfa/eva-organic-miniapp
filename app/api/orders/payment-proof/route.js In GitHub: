@@ -1,6 +1,6 @@
 
-import { db } from '../../../../../lib/db';
-import { getUser } from '../../../../../lib/auth';
+import { db } from '../../../../lib/db';
+import { getUser } from '../../../../lib/auth';
 import { randomUUID } from 'crypto';
 
 export const dynamic = 'force-dynamic';
