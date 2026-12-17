@@ -984,6 +984,282 @@ export default function RootLayout({ children }) {
   }
 }
 
+/* EVA ORGANIC ADMIN DASHBOARD */
+
+.eva-admin {
+  padding-bottom: 35px;
+}
+
+.adminheader,
+.orderheading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.adminheader small,
+.orderheading small {
+  color: var(--green);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.adminheader h1,
+.orderheading h2 {
+  margin: 6px 0;
+}
+
+.adminheader p,
+.orderheading p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.adminsection {
+  margin-top: 25px;
+}
+
+.adminsection > h2 {
+  margin: 22px 0 12px;
+}
+
+.adminpreview {
+  display: block;
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin: 12px 0;
+}
+
+.adminactive {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 15px 0;
+}
+
+.adminproduct {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.adminproduct img {
+  width: 65px;
+  height: 65px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.adminproduct div {
+  flex: 1;
+  min-width: 0;
+}
+
+.adminproduct p {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.adminmessage {
+  padding: 12px;
+  background: #edf3eb;
+  border-radius: 10px;
+  margin: 12px 0;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+
+.ordersearch {
+  margin-bottom: 12px;
+}
+
+.orderfilters {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding: 5px 0 12px;
+}
+
+.orderfilters button {
+  width: auto;
+  flex-shrink: 0;
+  padding: 8px 11px;
+  margin: 0;
+  border-radius: 20px;
+  font-size: 11px;
+}
+
+.filterbutton {
+  background: #f0f2ed;
+  color: var(--deep);
+}
+
+.filteractive {
+  background: var(--green);
+  color: white;
+}
+
+.orderfilters span {
+  margin-left: 5px;
+  opacity: .75;
+}
+
+.ordercard {
+  margin: 13px 0;
+  padding: 15px;
+}
+
+.ordercardtop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ordercardtop > div {
+  min-width: 0;
+}
+
+.ordercardtop small {
+  display: block;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.orderreference {
+  display: block;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  margin-top: 5px;
+}
+
+.statusbadge {
+  border-radius: 20px;
+  padding: 6px 9px;
+  font-size: 10px;
+  text-transform: capitalize;
+  background: #edf0eb;
+  color: var(--deep);
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #fff3d8;
+  color: #8b6416;
+}
+
+.status-confirmed {
+  background: #e5efff;
+  color: #315c9c;
+}
+
+.status-processing,
+.status-shipped {
+  background: #eee8ff;
+  color: #6547a0;
+}
+
+.status-delivered {
+  background: #e4f4e7;
+  color: #28733c;
+}
+
+.status-cancelled {
+  background: #fbe8e6;
+  color: #a33d35;
+}
+
+.orderdate {
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 0;
+}
+
+.ordercustomer {
+  padding: 12px 0;
+  border-top: 1px solid #e8ebe4;
+  border-bottom: 1px solid #e8ebe4;
+}
+
+.ordercustomer strong,
+.ordercustomer a {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.ordercustomer a {
+  color: var(--green);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.ordercustomer p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.orderitems {
+  padding: 13px 0;
+}
+
+.orderitems > strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
+.orderitem,
+.ordertotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12px;
+}
+
+.orderitem span {
+  flex: 1;
+}
+
+.ordertotal {
+  border-top: 1px solid #e8ebe4;
+  padding-top: 13px;
+  margin-bottom: 13px;
+}
+
+.ordertotal strong {
+  color: var(--deep);
+  font-size: 16px;
+}
+
+.statuslabel {
+  display: block;
+  font-size: 11px;
+  margin: 10px 0 6px;
+  color: var(--muted);
+}
+
+.orderempty {
+  text-align: center;
+  padding: 25px;
+  color: var(--muted);
+}
+
+@media (max-width: 380px) {
+  .adminheader,
+  .orderheading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
         `}</style>
 
         {children}
