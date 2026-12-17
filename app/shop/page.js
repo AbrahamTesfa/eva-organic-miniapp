@@ -135,6 +135,12 @@ export default function Shop() {
         <div>
           <h2>Shop products</h2>
           <small>{items.length} products available</small>
+  <small>
+  Debug stock: {
+    items.find(p => p.id === 'e4cd5489-e522-4a7f-b1c0-187e2838d046')?.stock
+    ?? 'Product not found'
+  }
+</small>
         </div>
 
         <div>
