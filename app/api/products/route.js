@@ -3,6 +3,8 @@ import { db } from '../../../lib/db';
 import { getUser } from '../../../lib/auth';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const fetchCache = 'force-no-store';
 
 export async function GET(req) {
   const user = getUser(req);
@@ -24,7 +26,10 @@ export async function GET(req) {
 
     return Response.json(
       { error: error.message, products: [] },
-      { status: 500 }
+      {
+        status: 500,
+        headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' },
+      }
     );
   }
 
@@ -32,8 +37,17 @@ export async function GET(req) {
     (product) => product.is_active === true
   );
 
-  return Response.json({
-    products: activeProducts,
-    count: activeProducts.length
-  });
+  return Response.json(
+    {
+      products: activeProducts,
+      count: activeProducts.length,
+    },
+    {
+      headers: {
+        'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+      },
+    }
+  );
 }
