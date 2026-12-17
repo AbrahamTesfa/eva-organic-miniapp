@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const authHeaders = () => ({
   'x-init-data': window.Telegram?.WebApp?.initData || '',
@@ -22,19 +22,39 @@ const blank = {
   is_active: true,
 };
 
+const statuses = [
+  'pending',
+  'confirmed',
+  'processing',
+  'shipped',
+  'delivered',
+  'cancelled',
+];
+
+const money = (value) =>
+  Number(value || 0).toLocaleString('en-US');
+
+const dateText = (value) =>
+  value
+    ? new Date(value).toLocaleString()
+    : 'Date unavailable';
+
 export default function Admin() {
   const [form, setForm] = useState(blank);
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [updating, setUpdating] = useState('');
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState('');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('all');
 
-  const load = async () => {
+  const loadProducts = async () => {
     setLoading(true);
-    setErr('');
 
     try {
       const response = await fetch('/api/admin/products', {
@@ -44,32 +64,44 @@ export default function Admin() {
 
       const data = await response.json();
 
-      if (!response.ok || data.error) {
-        setProducts([]);
-        setErr(
-          `${data.error || 'Product loading failed'}: ${
-            data.details || 'No details'
-          } (${data.code || response.status})`
-        );
-      } else {
-        setProducts(data.products || []);
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not load products.');
       }
 
-      const orderResponse = await fetch('/api/admin/orders', {
+      setProducts(data.products || []);
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadOrders = async () => {
+    setOrdersLoading(true);
+
+    try {
+      const response = await fetch('/api/admin/orders', {
         headers: authHeaders(),
         cache: 'no-store',
       });
 
-      const orderData = await orderResponse.json();
+      const data = await response.json();
 
-      if (orderResponse.ok) {
-        setOrders(orderData.orders || []);
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not load orders.');
       }
+
+      setOrders(data.orders || []);
     } catch (error) {
-      setErr(error.message || 'Network error');
+      setErr(error.message);
     } finally {
-      setLoading(false);
+      setOrdersLoading(false);
     }
+  };
+
+  const load = async () => {
+    setErr('');
+    await Promise.all([loadProducts(), loadOrders()]);
   };
 
   useEffect(() => {
@@ -112,13 +144,22 @@ export default function Admin() {
     const result = await response.json();
 
     if (!response.ok) {
-      throw new Error(result.error || 'Image upload failed');
+      throw new Error(result.error || 'Image upload failed.');
     }
 
     return result.image_url;
   };
 
   const save = async () => {
+    if (
+      !form.name.trim() ||
+      Number(form.price_etb) < 0 ||
+      Number(form.stock) < 0
+    ) {
+      setErr('Enter a product name, valid price and stock.');
+      return;
+    }
+
     setSaving(true);
     setErr('');
 
@@ -137,7 +178,7 @@ export default function Admin() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.details || data.error || 'Could not save product');
+        throw new Error(data.details || data.error || 'Could not save product.');
       }
 
       setForm(blank);
@@ -145,9 +186,9 @@ export default function Admin() {
       setPreview('');
       setErr('Product saved successfully.');
 
-      await load();
+      await loadProducts();
     } catch (error) {
-      setErr(error.message || 'Something went wrong');
+      setErr(error.message);
     } finally {
       setSaving(false);
     }
@@ -160,197 +201,326 @@ export default function Admin() {
     setErr('');
   };
 
-  const updateStatus = async (id, value) => {
+  const updateStatus = async (id, status) => {
+    setUpdating(id);
+    setErr('');
+
     try {
-      await fetch('/api/admin/orders', {
+      const response = await fetch('/api/admin/orders', {
         method: 'PATCH',
         headers: jsonHeaders(),
-        body: JSON.stringify({ id, status: value }),
+        body: JSON.stringify({ id, status }),
       });
 
-      await load();
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Could not update order.');
+      }
+
+      await loadOrders();
     } catch (error) {
-      setErr(error.message || 'Could not update order');
+      setErr(error.message);
+    } finally {
+      setUpdating('');
     }
   };
 
+  const filteredOrders = useMemo(() => {
+    const query = search.toLowerCase().trim();
+
+    return orders.filter((order) => {
+      const matchesStatus =
+        filter === 'all' || order.status === filter;
+
+      const matchesSearch =
+        !query ||
+        [
+          order.customer_name,
+          order.phone,
+          order.id,
+        ].some((value) =>
+          String(value || '').toLowerCase().includes(query)
+        );
+
+      return matchesStatus && matchesSearch;
+    });
+  }, [orders, search, filter]);
+
+  const statusCounts = useMemo(() => {
+    const counts = { all: orders.length };
+
+    statuses.forEach((status) => {
+      counts[status] = orders.filter(
+        (order) => order.status === status
+      ).length;
+    });
+
+    return counts;
+  }, [orders]);
+
   return (
-    <main>
-      <h1>Eva Organic Admin</h1>
+    <main className="eva-admin">
 
-      {err && <p>{err}</p>}
+      <header className="adminheader">
+        <div>
+          <small>EVA ORGANIC MANAGEMENT</small>
+          <h1>Admin Dashboard</h1>
+          <p>Manage your shop and customer orders.</p>
+        </div>
+        <button className="secondary" onClick={load}>
+          Refresh all
+        </button>
+      </header>
 
-      <div className="card">
+      {err && <div className="adminmessage">{err}</div>}
+
+      {/* PRODUCT MANAGEMENT */}
+
+      <section className="adminsection">
         <h2>{form.id ? 'Edit product' : 'Add product'}</h2>
 
-        <input
-          placeholder="Product name"
-          value={form.name}
-          onChange={(e) =>
-            setForm({ ...form, name: e.target.value })
-          }
-        />
+        <div className="card">
+          <input
+            placeholder="Product name"
+            value={form.name}
+            onChange={(e) =>
+              setForm({ ...form, name: e.target.value })
+            }
+          />
 
-        <textarea
-          placeholder="Description"
-          value={form.description}
-          onChange={(e) =>
-            setForm({ ...form, description: e.target.value })
-          }
-        />
+          <textarea
+            placeholder="Description"
+            value={form.description || ''}
+            onChange={(e) =>
+              setForm({ ...form, description: e.target.value })
+            }
+          />
 
-        <input
-          placeholder="Category"
-          value={form.category}
-          onChange={(e) =>
-            setForm({ ...form, category: e.target.value })
-          }
-        />
+          <input
+            placeholder="Category"
+            value={form.category}
+            onChange={(e) =>
+              setForm({ ...form, category: e.target.value })
+            }
+          />
 
-        <input
-          type="number"
-          min="0"
-          placeholder="Price (ETB)"
-          value={form.price_etb}
-          onChange={(e) =>
-            setForm({ ...form, price_etb: e.target.value })
-          }
-        />
+          <input
+            type="number"
+            min="0"
+            placeholder="Price (ETB)"
+            value={form.price_etb}
+            onChange={(e) =>
+              setForm({ ...form, price_etb: e.target.value })
+            }
+          />
 
-        <input
-          type="number"
-          min="0"
-          placeholder="Stock quantity"
-          value={form.stock}
-          onChange={(e) =>
-            setForm({ ...form, stock: e.target.value })
-          }
-        />
+          <input
+            type="number"
+            min="0"
+            placeholder="Stock quantity"
+            value={form.stock}
+            onChange={(e) =>
+              setForm({ ...form, stock: e.target.value })
+            }
+          />
 
-        <h3>Product image</h3>
+          <h3>Product image</h3>
 
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={chooseImage}
-        />
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={chooseImage}
+          />
 
-        {(preview || form.image_url) && (
-          <div style={{ marginTop: 12 }}>
+          {(preview || form.image_url) && (
             <img
               src={preview || form.image_url}
               alt="Product preview"
-              style={{
-                width: '180px',
-                height: '180px',
-                objectFit: 'cover',
-                borderRadius: '14px',
-              }}
-            />
-          </div>
-        )}
-
-        <label>
-          <input
-            type="checkbox"
-            checked={form.is_active}
-            onChange={(e) =>
-              setForm({ ...form, is_active: e.target.checked })
-            }
-          />
-          Active in shop
-        </label>
-
-        <button onClick={save} disabled={saving}>
-          {saving ? 'Saving...' : 'Save product'}
-        </button>
-
-        <button
-          className="secondary"
-          onClick={clearForm}
-          disabled={saving}
-        >
-          Clear form
-        </button>
-      </div>
-
-      <h2>Inventory</h2>
-
-      {loading && <p>Loading products...</p>}
-
-      {products.map((product) => (
-        <div className="card" key={product.id}>
-          {product.image_url && (
-            <img
-              src={product.image_url}
-              alt={product.name}
-              style={{
-                width: '70px',
-                height: '70px',
-                objectFit: 'cover',
-                borderRadius: '10px',
-              }}
+              className="adminpreview"
             />
           )}
 
-          <b>{product.name}</b>
-          {' — '}
-          {product.price_etb} ETB · Stock {product.stock}
-          {' · '}
-          {product.is_active ? 'Active' : 'Hidden'}
+          <label className="adminactive">
+            <input
+              type="checkbox"
+              checked={form.is_active}
+              onChange={(e) =>
+                setForm({ ...form, is_active: e.target.checked })
+              }
+            />
+            Active in shop
+          </label>
+
+          <button onClick={save} disabled={saving}>
+            {saving ? 'Saving...' : 'Save product'}
+          </button>
 
           <button
             className="secondary"
-            onClick={() => {
-              setForm({ ...product });
-              setImage(null);
-              setPreview('');
-            }}
+            onClick={clearForm}
+            disabled={saving}
           >
-            Edit
+            Clear form
           </button>
         </div>
-      ))}
 
-      <h2>Orders</h2>
+        <h2>Inventory ({products.length})</h2>
 
-      {orders.map((order) => (
-        <div className="card" key={order.id}>
-          <b>{order.customer_name}</b> · {order.phone}
+        {loading && <p>Loading products...</p>}
 
-          <p>{order.delivery_address}</p>
-          <p>
-            {order.total_etb} ETB · {order.payment_method}
-          </p>
+        {products.map((product) => (
+          <div className="card adminproduct" key={product.id}>
+            {product.image_url && (
+              <img src={product.image_url} alt={product.name} />
+            )}
 
-          {(order.order_items || []).map((item) => (
-            <small key={item.id}>
-              {item.product_name} × {item.quantity}
-              <br />
-            </small>
-          ))}
+            <div>
+              <b>{product.name}</b>
+              <p>
+                {money(product.price_etb)} ETB · Stock {product.stock}
+              </p>
+              <small>
+                {product.is_active ? 'Active' : 'Hidden'}
+              </small>
+            </div>
 
-          <select
-            value={order.status}
-            onChange={(e) =>
-              updateStatus(order.id, e.target.value)
-            }
+            <button
+              className="secondary"
+              onClick={() => {
+                setForm({ ...product });
+                setImage(null);
+                setPreview('');
+              }}
+            >
+              Edit
+            </button>
+          </div>
+        ))}
+      </section>
+
+      {/* ORDER MANAGEMENT */}
+
+      <section className="adminsection">
+        <div className="orderheading">
+          <div>
+            <small>SALES MANAGEMENT</small>
+            <h2>Customer Orders</h2>
+            <p>{orders.length} total orders</p>
+          </div>
+
+          <button
+            className="secondary"
+            onClick={loadOrders}
+            disabled={ordersLoading}
           >
-            {[
-              'pending',
-              'confirmed',
-              'processing',
-              'shipped',
-              'delivered',
-              'cancelled',
-            ].map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
+            {ordersLoading ? 'Refreshing...' : '↻ Refresh orders'}
+          </button>
         </div>
-      ))}
+
+        <input
+          className="ordersearch"
+          placeholder="Search name, phone or order reference..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <div className="orderfilters">
+          {['all', ...statuses].map((status) => (
+            <button
+              key={status}
+              className={filter === status ? 'filteractive' : 'filterbutton'}
+              onClick={() => setFilter(status)}
+            >
+              {status === 'all' ? 'All' : status}
+              <span>{statusCounts[status]}</span>
+            </button>
+          ))}
+        </div>
+
+        <p className="muted">
+          Showing {filteredOrders.length} of {orders.length} orders
+        </p>
+
+        {ordersLoading && <p>Loading orders...</p>}
+
+        {!ordersLoading && filteredOrders.length === 0 && (
+          <div className="card orderempty">
+            No orders found.
+          </div>
+        )}
+
+        {filteredOrders.map((order) => (
+          <article className="card ordercard" key={order.id}>
+            <div className="ordercardtop">
+              <div>
+                <small>ORDER REFERENCE</small>
+                <strong className="orderreference">
+                  {order.id}
+                </strong>
+              </div>
+
+              <span className={`statusbadge status-${order.status}`}>
+                {order.status}
+              </span>
+            </div>
+
+            <p className="orderdate">{dateText(order.created_at)}</p>
+
+            <div className="ordercustomer">
+              <strong>{order.customer_name}</strong>
+              <a href={`tel:${order.phone}`}>{order.phone}</a>
+              <p>{order.delivery_address}</p>
+            </div>
+
+            <div className="orderitems">
+              <strong>Ordered products</strong>
+
+              {(order.order_items || []).map((item) => (
+                <div className="orderitem" key={item.id}>
+                  <span>
+                    {item.product_name} × {item.quantity}
+                  </span>
+                  <b>
+                    {money(
+                      Number(item.unit_price_etb) * item.quantity
+                    )} ETB
+                  </b>
+                </div>
+              ))}
+            </div>
+
+            <div className="ordertotal">
+              <span>
+                {String(order.payment_method || '').replaceAll('_', ' ')}
+              </span>
+              <strong>{money(order.total_etb)} ETB</strong>
+            </div>
+
+            <label className="statuslabel">
+              Update order status
+            </label>
+
+            <select
+              value={order.status}
+              disabled={updating === order.id}
+              onChange={(e) =>
+                updateStatus(order.id, e.target.value)
+              }
+            >
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {status.charAt(0).toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </select>
+
+            {updating === order.id && (
+              <small>Updating order...</small>
+            )}
+          </article>
+        ))}
+      </section>
     </main>
   );
 }
