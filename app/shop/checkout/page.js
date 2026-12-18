@@ -3,10 +3,32 @@
 
 import { useEffect, useMemo, useState } from 'react';
 
-const headers = () => ({
+const authHeaders = () => ({
   'x-init-data': window.Telegram?.WebApp?.initData || '',
+});
+
+const jsonHeaders = () => ({
+  ...authHeaders(),
   'content-type': 'application/json',
 });
+
+async function readApiResponse(response) {
+  const text = await response.text();
+  const contentType = response.headers.get('content-type') || '';
+
+  try {
+    return {
+      data: JSON.parse(text),
+      text,
+      contentType,
+      status: response.status,
+    };
+  } catch {
+    throw new Error(
+      `Server returned HTML or invalid JSON. HTTP ${response.status}. Content-Type: ${contentType}. Response: ${text.slice(0, 250)}`
+    );
+  }
+}
 
 export default function Checkout() {
   const [cart, setCart] = useState({});
@@ -38,20 +60,28 @@ export default function Checkout() {
       if (savedPayment) {
         setPendingPayment(JSON.parse(savedPayment));
       }
-    } catch {
+    } catch (error) {
+      console.error('[CHECKOUT] Session storage error:', error);
       setCart({});
     }
 
     fetch('/api/products', {
-      headers: headers(),
+      headers: authHeaders(),
       cache: 'no-store',
     })
-      .then(async (r) => {
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error || 'Could not load products.');
-        setProducts(d.products || []);
+      .then(async (response) => {
+        const { data } = await readApiResponse(response);
+
+        if (!response.ok) {
+          throw new Error(data.error || 'Could not load products.');
+        }
+
+        setProducts(data.products || []);
       })
-      .catch((e) => setMsg(e.message))
+      .catch((error) => {
+        console.error('[CHECKOUT] Product loading error:', error);
+        setMsg(error.message);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -81,6 +111,7 @@ export default function Checkout() {
     if (!product) return;
 
     const current = Number(cart[id] || 0);
+
     const nextQuantity = Math.max(
       0,
       Math.min(Number(product.stock), current + change)
@@ -104,6 +135,8 @@ export default function Checkout() {
   };
 
   const submit = async () => {
+    if (sending || uploading) return;
+
     if (pendingPayment) {
       setMsg('Please complete the existing payment first.');
       return;
@@ -134,20 +167,28 @@ export default function Checkout() {
     setMsg('Placing your order…');
 
     try {
-      const r = await fetch('/api/orders', {
+      const response = await fetch('/api/orders', {
         method: 'POST',
-        headers: headers(),
+        headers: jsonHeaders(),
         body: JSON.stringify({
           ...form,
           payment_method: paymentMethod,
-          items: items.map(({ id, quantity }) => ({ id, quantity })),
+          items: items.map(({ id, quantity }) => ({
+            id,
+            quantity,
+          })),
         }),
+        cache: 'no-store',
       });
 
-      const d = await r.json();
+      const { data } = await readApiResponse(response);
 
-      if (!r.ok) {
-        throw new Error(d.error || 'Order failed.');
+      if (!response.ok) {
+        throw new Error(data.error || `Order failed. HTTP ${response.status}`);
+      }
+
+      if (!data.order_id || !Number.isFinite(Number(data.total_etb))) {
+        throw new Error('Order API returned incomplete order information.');
       }
 
       sessionStorage.removeItem('eva_cart');
@@ -155,8 +196,8 @@ export default function Checkout() {
 
       if (paymentMethod === 'telebirr') {
         const payment = {
-          order_id: d.order_id,
-          total_etb: Number(d.total_etb),
+          order_id: data.order_id,
+          total_etb: Number(data.total_etb),
         };
 
         sessionStorage.setItem(
@@ -168,19 +209,22 @@ export default function Checkout() {
         setMsg('');
       } else {
         setMsg(
-          `Order placed! Reference: ${d.order_id}. Total: ${Number(
-            d.total_etb
+          `Order placed! Reference: ${data.order_id}. Total: ${Number(
+            data.total_etb
           ).toLocaleString()} ETB. Payment: Cash on Delivery.`
         );
       }
-    } catch (e) {
-      setMsg(e.message);
+    } catch (error) {
+      console.error('[CHECKOUT] Order error:', error);
+      setMsg(error.message);
     } finally {
       setSending(false);
     }
   };
 
   const uploadProof = async () => {
+    if (uploading || sending) return;
+
     if (!pendingPayment || !proofFile) {
       setMsg('Please select your payment screenshot.');
       return;
@@ -197,61 +241,109 @@ export default function Checkout() {
       return;
     }
 
-    if (proofFile.size > 2 * 1024 * 1024) {
-      setMsg('Screenshot must be smaller than 2 MB.');
+    if (proofFile.size === 0 || proofFile.size > 2 * 1024 * 1024) {
+      setMsg('Screenshot must be larger than 0 and no more than 2 MB.');
       return;
     }
 
+    const debugId = `proof-${Date.now()}`;
+
     setUploading(true);
-    setMsg('Uploading payment screenshot…');
+    setMsg(`Uploading screenshot… Diagnostic ID: ${debugId}`);
+
+    console.log('[PAYMENT PROOF] Upload started', {
+      debugId,
+      orderId: pendingPayment.order_id,
+      fileType: proofFile.type,
+      fileSize: proofFile.size,
+      hasTelegramAuth: Boolean(
+        window.Telegram?.WebApp?.initData
+      ),
+    });
 
     try {
       const data = new FormData();
+
       data.append('order_id', pendingPayment.order_id);
       data.append('file', proofFile);
 
-      const r = await fetch('/api/orders/payment-proof', {
+      const response = await fetch('/api/orders/payment-proof', {
         method: 'POST',
         headers: {
-          'x-init-data': window.Telegram?.WebApp?.initData || '',
+          ...authHeaders(),
+          'x-debug-id': debugId,
         },
         body: data,
+        cache: 'no-store',
       });
 
-      const result = await r.json();
+      const responseInfo = await readApiResponse(response);
 
-      if (!r.ok) {
-        throw new Error(result.error || 'Screenshot upload failed.');
+      console.log('[PAYMENT PROOF] Server response', {
+        debugId,
+        status: responseInfo.status,
+        contentType: responseInfo.contentType,
+        response: responseInfo.text.slice(0, 1000),
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          `${responseInfo.data.error || 'Screenshot upload failed.'} HTTP ${response.status}. Diagnostic ID: ${debugId}`
+        );
+      }
+
+      if (!responseInfo.data.ok) {
+        throw new Error('Server did not confirm screenshot submission.');
       }
 
       sessionStorage.removeItem('eva_pending_payment');
+
       setPendingPayment(null);
       setProofFile(null);
 
       setMsg(
         `Payment screenshot submitted! Order reference: ${pendingPayment.order_id}. Please wait for payment verification.`
       );
-    } catch (e) {
-      setMsg(e.message);
+
+      console.log('[PAYMENT PROOF] Submission successful', {
+        debugId,
+        orderId: pendingPayment.order_id,
+      });
+
+    } catch (error) {
+      console.error('[PAYMENT PROOF] Upload failed', {
+        debugId,
+        message: error.message,
+      });
+
+      setMsg(error.message);
+
     } finally {
       setUploading(false);
     }
   };
 
   if (loading) {
-    return <main><p>Loading your cart…</p></main>;
+    return (
+      <main>
+        <p>Loading your cart…</p>
+      </main>
+    );
   }
 
   return (
     <main className="checkoutpage">
       <button
         className="detailback"
-        onClick={() => window.location.href = '/shop'}
+        onClick={() => {
+          window.location.href = '/shop';
+        }}
       >
         ← Continue shopping
       </button>
 
       <h1>Your Shopping Cart</h1>
+
       <p className="muted">
         Review your items before placing your order.
       </p>
@@ -275,7 +367,10 @@ export default function Checkout() {
 
             <div className="cartinfo">
               <strong>{product.name}</strong>
-              <p>{Number(product.price_etb).toLocaleString()} ETB each</p>
+
+              <p>
+                {Number(product.price_etb).toLocaleString()} ETB each
+              </p>
 
               <div className="cartquantity">
                 <button
@@ -308,7 +403,9 @@ export default function Checkout() {
             </div>
 
             <strong className="cartsubtotal">
-              {(Number(product.price_etb) * quantity).toLocaleString()} ETB
+              {(
+                Number(product.price_etb) * quantity
+              ).toLocaleString()} ETB
             </strong>
           </div>
         ))}
@@ -327,7 +424,10 @@ export default function Checkout() {
             placeholder="Full name"
             value={form.customer_name}
             onChange={(e) =>
-              setForm({ ...form, customer_name: e.target.value })
+              setForm({
+                ...form,
+                customer_name: e.target.value,
+              })
             }
           />
 
@@ -335,7 +435,10 @@ export default function Checkout() {
             placeholder="Phone number"
             value={form.phone}
             onChange={(e) =>
-              setForm({ ...form, phone: e.target.value })
+              setForm({
+                ...form,
+                phone: e.target.value,
+              })
             }
           />
 
@@ -344,7 +447,10 @@ export default function Checkout() {
             rows="3"
             value={form.delivery_address}
             onChange={(e) =>
-              setForm({ ...form, delivery_address: e.target.value })
+              setForm({
+                ...form,
+                delivery_address: e.target.value,
+              })
             }
           />
 
@@ -356,7 +462,9 @@ export default function Checkout() {
               name="payment"
               value="cash_on_delivery"
               checked={paymentMethod === 'cash_on_delivery'}
-              onChange={() => setPaymentMethod('cash_on_delivery')}
+              onChange={() =>
+                setPaymentMethod('cash_on_delivery')
+              }
             />
             Cash on Delivery
           </label>
@@ -393,8 +501,9 @@ export default function Checkout() {
           <p>{pendingPayment.order_id}</p>
 
           <p><strong>Amount to pay:</strong></p>
+
           <h2>
-            {pendingPayment.total_etb.toLocaleString()} ETB
+            {Number(pendingPayment.total_etb).toLocaleString()} ETB
           </h2>
 
           <div className="card">
@@ -427,7 +536,9 @@ export default function Checkout() {
             onClick={uploadProof}
             disabled={!proofFile || uploading}
           >
-            {uploading ? 'Uploading…' : 'Submit payment screenshot'}
+            {uploading
+              ? 'Uploading…'
+              : 'Submit payment screenshot'}
           </button>
         </section>
       )}
