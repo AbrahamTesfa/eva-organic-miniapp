@@ -9,7 +9,10 @@ export async function GET(req) {
   const user = getUser(req);
 
   if (!user) {
-    return Response.json({ error: 'unauthorized' }, { status: 401 });
+    return Response.json(
+      { error: 'unauthorized' },
+      { status: 401 }
+    );
   }
 
   const { data, error } = await db
@@ -36,6 +39,7 @@ export async function GET(req) {
 
   if (error) {
     console.error('ORDERS_GET_ERROR:', error);
+
     return Response.json(
       { error: 'Could not load orders.' },
       { status: 500 }
@@ -49,8 +53,14 @@ export async function POST(req) {
   const user = getUser(req);
 
   if (!user) {
-    return Response.json({ error: 'unauthorized' }, { status: 401 });
+    return Response.json(
+      { error: 'unauthorized' },
+      { status: 401 }
+    );
   }
+
+  let proofPath = null;
+  let orderId = null;
 
   try {
     const body = await req.json();
@@ -68,18 +78,70 @@ export async function POST(req) {
       );
     }
 
-    const items = Array.isArray(body.items)
-      ? body.items.slice(0, 30)
-      : [];
+    // Telebirr requires a screenshot uploaded before checkout.
+    if (paymentMethod === 'telebirr') {
+      proofPath = String(body.proof_path || '');
 
-    if (!name || !phone || !address || !items.length) {
+      const userPrefix = `${user.id}/pending/`;
+
+      const validPath = new RegExp(
+        `^${String(user.id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/pending/[0-9a-f-]{36}\\.(jpg|png|webp)$`,
+        'i'
+      );
+
+      if (
+        !proofPath ||
+        !proofPath.startsWith(userPrefix) ||
+        !validPath.test(proofPath)
+      ) {
+        return Response.json(
+          { error: 'Please upload your Telebirr payment screenshot first.' },
+          { status: 400 }
+        );
+      }
+
+      // Confirm that the uploaded file actually exists.
+      const filename = proofPath.split('/').pop();
+
+      const { data: files, error: listError } = await db.storage
+        .from('payment-proofs')
+        .list(`${user.id}/pending`, {
+          search: filename,
+          limit: 100,
+        });
+
+      if (
+        listError ||
+        !files?.some(file => file.name === filename)
+      ) {
+        return Response.json(
+          { error: 'Payment screenshot not found. Please upload it again.' },
+          { status: 400 }
+        );
+      }
+    }
+
+    if (!name || !phone || !address) {
       return Response.json(
-        { error: 'Please complete delivery details and add items.' },
+        { error: 'Please complete all delivery details.' },
         { status: 400 }
       );
     }
 
-    const ids = [...new Set(items.map(x => String(x.id)))];
+    const items = Array.isArray(body.items)
+      ? body.items.slice(0, 30)
+      : [];
+
+    if (!items.length) {
+      return Response.json(
+        { error: 'Your cart is empty.' },
+        { status: 400 }
+      );
+    }
+
+    const ids = [
+      ...new Set(items.map(x => String(x.id)))
+    ];
 
     const { data: products, error } = await db
       .from('products')
@@ -112,7 +174,9 @@ export async function POST(req) {
         product.stock < quantity
       ) {
         return Response.json(
-          { error: `Insufficient stock for ${product?.name || 'an item'}.` },
+          {
+            error: `Insufficient stock for ${product?.name || 'an item'}.`
+          },
           { status: 400 }
         );
       }
@@ -147,13 +211,14 @@ export async function POST(req) {
     }
 
     const total = normalized.reduce(
-      (sum, item) => sum + item.quantity * item.unit_price_etb,
+      (sum, item) =>
+        sum + item.quantity * item.unit_price_etb,
       0
     );
 
     const paymentStatus =
       paymentMethod === 'telebirr'
-        ? 'awaiting_payment'
+        ? 'submitted'
         : 'not_required';
 
     const { data: order, error: orderError } = await db
@@ -165,6 +230,11 @@ export async function POST(req) {
         delivery_address: address,
         payment_method: paymentMethod,
         payment_status: paymentStatus,
+        payment_proof_path: proofPath,
+        payment_submitted_at:
+          paymentMethod === 'telebirr'
+            ? new Date().toISOString()
+            : null,
         total_etb: total,
         status: 'pending',
       })
@@ -173,11 +243,14 @@ export async function POST(req) {
 
     if (orderError) {
       console.error('ORDER_CREATE_ERROR:', orderError);
+
       return Response.json(
         { error: 'Could not place order.' },
         { status: 500 }
       );
     }
+
+    orderId = order.id;
 
     const rows = normalized.map(item => ({
       ...item,
