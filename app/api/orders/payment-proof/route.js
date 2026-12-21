@@ -74,7 +74,7 @@ return Response.json(
 }
 
 const extension = allowedTypes[file.type];
-const path = ${user.id}/${order.id}/${randomUUID()}.${extension};
+const path = `${user.id}/${order.id}/${randomUUID()}.${extension}`;
 
 const buffer = Buffer.from(await file.arrayBuffer());
 
