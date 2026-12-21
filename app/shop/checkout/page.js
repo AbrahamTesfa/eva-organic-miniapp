@@ -25,7 +25,7 @@ async function readApiResponse(response) {
     };
   } catch {
     throw new Error(
-      `Server returned HTML or invalid JSON. HTTP ${response.status}. Content-Type: ${contentType}. Response: ${text.slice(0, 250)}`
+      `Server returned invalid JSON. HTTP ${response.status}. Content-Type: ${contentType}. Response: ${text.slice(0, 250)}`
     );
   }
 }
@@ -41,8 +41,14 @@ export default function Checkout() {
   });
 
   const [paymentMethod, setPaymentMethod] = useState('cash_on_delivery');
-  const [pendingPayment, setPendingPayment] = useState(null);
+
+  // New checkout screenshot state
   const [proofFile, setProofFile] = useState(null);
+  const [proofPath, setProofPath] = useState('');
+  const [proofUploaded, setProofUploaded] = useState(false);
+
+  // Keep support for customers with an older pending order
+  const [pendingPayment, setPendingPayment] = useState(null);
 
   const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(true);
@@ -126,106 +132,27 @@ export default function Checkout() {
     }
 
     saveCart(next);
+
+    // A changed cart requires a fresh payment screenshot.
+    setProofPath('');
+    setProofUploaded(false);
   };
 
   const removeItem = (id) => {
     const next = { ...cart };
     delete next[id];
+
     saveCart(next);
+
+    setProofPath('');
+    setProofUploaded(false);
   };
 
-  const submit = async () => {
-    if (sending || uploading) return;
-
-    if (pendingPayment) {
-      setMsg('Please complete the existing payment first.');
-      return;
-    }
-
-    if (!items.length) {
-      setMsg('Your cart is empty.');
-      return;
-    }
-
-    if (
-      !form.customer_name.trim() ||
-      !form.phone.trim() ||
-      !form.delivery_address.trim()
-    ) {
-      setMsg('Please complete all delivery details.');
-      return;
-    }
-
-    for (const item of items) {
-      if (item.quantity > Number(item.product.stock)) {
-        setMsg(`${item.product.name} does not have enough stock.`);
-        return;
-      }
-    }
-
-    setSending(true);
-    setMsg('Placing your order…');
-
-    try {
-      const response = await fetch('/api/orders', {
-        method: 'POST',
-        headers: jsonHeaders(),
-        body: JSON.stringify({
-          ...form,
-          payment_method: paymentMethod,
-          items: items.map(({ id, quantity }) => ({
-            id,
-            quantity,
-          })),
-        }),
-        cache: 'no-store',
-      });
-
-      const { data } = await readApiResponse(response);
-
-      if (!response.ok) {
-        throw new Error(data.error || `Order failed. HTTP ${response.status}`);
-      }
-
-      if (!data.order_id || !Number.isFinite(Number(data.total_etb))) {
-        throw new Error('Order API returned incomplete order information.');
-      }
-
-      sessionStorage.removeItem('eva_cart');
-      setCart({});
-
-      if (paymentMethod === 'telebirr') {
-        const payment = {
-          order_id: data.order_id,
-          total_etb: Number(data.total_etb),
-        };
-
-        sessionStorage.setItem(
-          'eva_pending_payment',
-          JSON.stringify(payment)
-        );
-
-        setPendingPayment(payment);
-        setMsg('');
-      } else {
-        setMsg(
-          `Order placed! Reference: ${data.order_id}. Total: ${Number(
-            data.total_etb
-          ).toLocaleString()} ETB. Payment: Cash on Delivery.`
-        );
-      }
-    } catch (error) {
-      console.error('[CHECKOUT] Order error:', error);
-      setMsg(error.message);
-    } finally {
-      setSending(false);
-    }
-  };
-
+  // Upload screenshot before creating a new order.
   const uploadProof = async () => {
     if (uploading || sending) return;
 
-    if (!pendingPayment || !proofFile) {
+    if (!proofFile) {
       setMsg('Please select your payment screenshot.');
       return;
     }
@@ -246,80 +173,159 @@ export default function Checkout() {
       return;
     }
 
-    const debugId = `proof-${Date.now()}`;
-
     setUploading(true);
-    setMsg(`Uploading screenshot… Diagnostic ID: ${debugId}`);
-
-    console.log('[PAYMENT PROOF] Upload started', {
-      debugId,
-      orderId: pendingPayment.order_id,
-      fileType: proofFile.type,
-      fileSize: proofFile.size,
-      hasTelegramAuth: Boolean(
-        window.Telegram?.WebApp?.initData
-      ),
-    });
+    setMsg('Uploading payment screenshot…');
 
     try {
       const data = new FormData();
 
-      data.append('order_id', pendingPayment.order_id);
       data.append('file', proofFile);
+
+      // Existing orders from the previous checkout flow
+      if (pendingPayment?.order_id) {
+        data.append('order_id', pendingPayment.order_id);
+      }
 
       const response = await fetch('/api/orders/payment-proof', {
         method: 'POST',
-        headers: {
-          ...authHeaders(),
-          'x-debug-id': debugId,
-        },
+        headers: authHeaders(),
         body: data,
         cache: 'no-store',
       });
 
       const responseInfo = await readApiResponse(response);
 
-      console.log('[PAYMENT PROOF] Server response', {
-        debugId,
-        status: responseInfo.status,
-        contentType: responseInfo.contentType,
-        response: responseInfo.text.slice(0, 1000),
-      });
-
       if (!response.ok) {
         throw new Error(
-          `${responseInfo.data.error || 'Screenshot upload failed.'} HTTP ${response.status}. Diagnostic ID: ${debugId}`
+          responseInfo.data.error || 'Screenshot upload failed.'
         );
       }
 
       if (!responseInfo.data.ok) {
-        throw new Error('Server did not confirm screenshot submission.');
+        throw new Error('Server did not confirm screenshot upload.');
       }
 
-      sessionStorage.removeItem('eva_pending_payment');
+      // Complete an older pending order
+      if (pendingPayment?.order_id) {
+        sessionStorage.removeItem('eva_pending_payment');
+        setPendingPayment(null);
+        setProofFile(null);
 
-      setPendingPayment(null);
-      setProofFile(null);
+        setMsg(
+          `Payment screenshot submitted for order ${pendingPayment.order_id}. Please wait for verification.`
+        );
 
-      setMsg(
-        `Payment screenshot submitted! Order reference: ${pendingPayment.order_id}. Please wait for payment verification.`
-      );
+        return;
+      }
 
-      console.log('[PAYMENT PROOF] Submission successful', {
-        debugId,
-        orderId: pendingPayment.order_id,
-      });
+      // Save the temporary path for the new checkout flow
+      if (!responseInfo.data.proof_path) {
+        throw new Error('Server did not return the uploaded screenshot path.');
+      }
+
+      setProofPath(responseInfo.data.proof_path);
+      setProofUploaded(true);
+
+      setMsg('Screenshot uploaded successfully. You can now place your order.');
 
     } catch (error) {
-      console.error('[PAYMENT PROOF] Upload failed', {
-        debugId,
-        message: error.message,
-      });
-
+      console.error('[PAYMENT PROOF] Upload failed:', error);
       setMsg(error.message);
-
     } finally {
       setUploading(false);
+    }
+  };
+
+  const submit = async () => {
+    if (sending || uploading) return;
+
+    if (pendingPayment) {
+      setMsg('Please complete your existing payment first.');
+      return;
+    }
+
+    if (!items.length) {
+      setMsg('Your cart is empty.');
+      return;
+    }
+
+    if (
+      !form.customer_name.trim() ||
+      !form.phone.trim() ||
+      !form.delivery_address.trim()
+    ) {
+      setMsg('Please complete all delivery details.');
+      return;
+    }
+
+    if (paymentMethod === 'telebirr' && !proofPath) {
+      setMsg('Please upload your Telebirr screenshot before placing your order.');
+      return;
+    }
+
+    for (const item of items) {
+      if (item.quantity > Number(item.product.stock)) {
+        setMsg(`${item.product.name} does not have enough stock.`);
+        return;
+      }
+    }
+
+    setSending(true);
+    setMsg('Placing your order…');
+
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: jsonHeaders(),
+        body: JSON.stringify({
+          ...form,
+          payment_method: paymentMethod,
+          proof_path: paymentMethod === 'telebirr' ? proofPath : null,
+          items: items.map(({ id, quantity }) => ({
+            id,
+            quantity,
+          })),
+        }),
+        cache: 'no-store',
+      });
+
+      const { data } = await readApiResponse(response);
+
+      if (!response.ok) {
+        throw new Error(data.error || `Order failed. HTTP ${response.status}`);
+      }
+
+      if (!data.order_id || !Number.isFinite(Number(data.total_etb))) {
+        throw new Error('Order API returned incomplete order information.');
+      }
+
+      sessionStorage.removeItem('eva_cart');
+      sessionStorage.removeItem('eva_pending_payment');
+
+      setCart({});
+      setProofPath('');
+      setProofUploaded(false);
+      setProofFile(null);
+
+      if (paymentMethod === 'telebirr') {
+        setMsg(
+          `Order placed successfully! Reference: ${data.order_id}. Total: ${Number(
+            data.total_etb
+          ).toLocaleString()} ETB. Your payment screenshot has been submitted and is awaiting verification.`
+        );
+      } else {
+        setMsg(
+          `Order placed! Reference: ${data.order_id}. Total: ${Number(
+            data.total_etb
+          ).toLocaleString()} ETB. Payment: Cash on Delivery.`
+        );
+      }
+
+    } catch (error) {
+      console.error('[CHECKOUT] Order error:', error);
+      setMsg(error.message);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -375,7 +381,7 @@ export default function Checkout() {
               <div className="cartquantity">
                 <button
                   onClick={() => updateQuantity(id, -1)}
-                  disabled={quantity <= 1 || !!pendingPayment}
+                  disabled={quantity <= 1}
                 >
                   −
                 </button>
@@ -384,10 +390,7 @@ export default function Checkout() {
 
                 <button
                   onClick={() => updateQuantity(id, 1)}
-                  disabled={
-                    quantity >= Number(product.stock) ||
-                    !!pendingPayment
-                  }
+                  disabled={quantity >= Number(product.stock)}
                 >
                   +
                 </button>
@@ -396,16 +399,13 @@ export default function Checkout() {
               <button
                 className="cartremove"
                 onClick={() => removeItem(id)}
-                disabled={!!pendingPayment}
               >
                 Remove
               </button>
             </div>
 
             <strong className="cartsubtotal">
-              {(
-                Number(product.price_etb) * quantity
-              ).toLocaleString()} ETB
+              {(Number(product.price_etb) * quantity).toLocaleString()} ETB
             </strong>
           </div>
         ))}
@@ -416,7 +416,46 @@ export default function Checkout() {
         </div>
       </section>
 
-      {!pendingPayment && (
+      {pendingPayment ? (
+        <section className="card">
+          <h2>Complete previous Telebirr payment</h2>
+
+          <p>
+            You have an existing order awaiting its payment screenshot.
+          </p>
+
+          <p><strong>Order reference:</strong></p>
+          <p>{pendingPayment.order_id}</p>
+
+          <h2>
+            {Number(pendingPayment.total_etb).toLocaleString()} ETB
+          </h2>
+
+          <p><strong>Telebirr account name:</strong></p>
+          <h3>Kelemua Rahmeto</h3>
+
+          <p><strong>Telebirr number:</strong></p>
+          <h2>0912735222</h2>
+
+          <p>Upload the screenshot for this existing order.</p>
+
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              setProofFile(e.target.files?.[0] || null);
+              setMsg('');
+            }}
+          />
+
+          <button
+            onClick={uploadProof}
+            disabled={!proofFile || uploading}
+          >
+            {uploading ? 'Uploading…' : 'Submit payment screenshot'}
+          </button>
+        </section>
+      ) : (
         <section className="card">
           <h2>Delivery details</h2>
 
@@ -462,9 +501,10 @@ export default function Checkout() {
               name="payment"
               value="cash_on_delivery"
               checked={paymentMethod === 'cash_on_delivery'}
-              onChange={() =>
-                setPaymentMethod('cash_on_delivery')
-              }
+              onChange={() => {
+                setPaymentMethod('cash_on_delivery');
+                setMsg('');
+              }}
             />
             Cash on Delivery
           </label>
@@ -475,71 +515,92 @@ export default function Checkout() {
               name="payment"
               value="telebirr"
               checked={paymentMethod === 'telebirr'}
-              onChange={() => setPaymentMethod('telebirr')}
+              onChange={() => {
+                setPaymentMethod('telebirr');
+                setMsg('');
+              }}
             />
             Telebirr
           </label>
 
+          {paymentMethod === 'telebirr' && (
+            <div className="card">
+              <h2>Telebirr payment</h2>
+
+              <p>
+                Transfer the exact amount below before placing your order.
+              </p>
+
+              <p><strong>Amount to pay:</strong></p>
+              <h2>{total.toLocaleString()} ETB</h2>
+
+              <p><strong>Telebirr account name:</strong></p>
+              <h3>Kelemua Rahmeto</h3>
+
+              <p><strong>Telebirr number:</strong></p>
+              <h2>0912735222</h2>
+
+              <p>
+                After transferring, upload your payment screenshot below.
+                Your order will only be created after the screenshot uploads
+                successfully.
+              </p>
+
+              <label>
+                Payment screenshot (JPG, PNG or WEBP, max 2 MB)
+              </label>
+
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  setProofFile(e.target.files?.[0] || null);
+                  setProofPath('');
+                  setProofUploaded(false);
+                  setMsg('');
+                }}
+              />
+
+              <button
+                type="button"
+                onClick={uploadProof}
+                disabled={!proofFile || uploading || proofUploaded}
+              >
+                {uploading
+                  ? 'Uploading…'
+                  : proofUploaded
+                    ? 'Screenshot uploaded ✓'
+                    : 'Upload payment screenshot'}
+              </button>
+
+              {proofUploaded && (
+                <p>
+                  ✓ Screenshot uploaded successfully. You can now place
+                  your order.
+                </p>
+              )}
+            </div>
+          )}
+
           <button
             onClick={submit}
-            disabled={!items.length || sending}
+            disabled={
+              !items.length ||
+              sending ||
+              uploading ||
+              (paymentMethod === 'telebirr' && !proofPath)
+            }
           >
             {sending
               ? 'Placing order…'
               : `Place order · ${total.toLocaleString()} ETB`}
           </button>
-        </section>
-      )}
 
-      {pendingPayment && (
-        <section className="card">
-          <h2>Complete Telebirr payment</h2>
-
-          <p>Your order has been created successfully.</p>
-
-          <p><strong>Order reference:</strong></p>
-          <p>{pendingPayment.order_id}</p>
-
-          <p><strong>Amount to pay:</strong></p>
-
-          <h2>
-            {Number(pendingPayment.total_etb).toLocaleString()} ETB
-          </h2>
-
-          <div className="card">
-            <p><strong>Telebirr account name</strong></p>
-            <h3>Kelemua Rahmeto</h3>
-
-            <p><strong>Telebirr number</strong></p>
-            <h2>0912735222</h2>
-          </div>
-
-          <p>
-            Transfer the exact order amount to this Telebirr account.
-            Then upload your payment screenshot below.
-          </p>
-
-          <label>
-            Payment screenshot (JPG, PNG or WEBP, max 2 MB)
-          </label>
-
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => {
-              setProofFile(e.target.files?.[0] || null);
-              setMsg('');
-            }}
-          />
-
-          <button
-            onClick={uploadProof}
-            disabled={!proofFile || uploading}
-          >
-            {uploading
-              ? 'Uploading…'
-              : 'Submit payment screenshot'}
-          </button>
+          {paymentMethod === 'telebirr' && !proofUploaded && (
+            <p className="muted">
+              Upload your payment screenshot to enable order placement.
+            </p>
+          )}
         </section>
       )}
 
