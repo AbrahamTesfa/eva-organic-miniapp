@@ -95,7 +95,7 @@ export async function PATCH(req) {
   try {
     const body = await req.json();
 
-    // PAYMENT VERIFICATION
+    // PAYMENT APPROVAL OR REJECTION
     if (body.payment_action) {
       const actions = ['verify', 'reject'];
 
@@ -109,24 +109,57 @@ export async function PATCH(req) {
         );
       }
 
-      const update =
-        body.payment_action === 'verify'
-          ? {
-              payment_status: 'verified',
-              payment_verified_at: new Date().toISOString(),
-            }
-          : {
-              payment_status: 'rejected',
-              payment_verified_at: null,
-            };
+      // REJECTION:
+      // Reject payment, cancel order, and restore stock
+      // through one database transaction.
+      if (body.payment_action === 'reject') {
+        const { data, error } = await db.rpc(
+          'admin_reject_telebirr_payment',
+          {
+            p_order_id: body.id,
+          }
+        );
 
+        if (error) {
+          console.error(
+            'PAYMENT_REJECTION_ERROR:',
+            error
+          );
+
+          return Response.json(
+            { error: 'Payment rejection failed' },
+            { status: 500 }
+          );
+        }
+
+        if (!data?.ok) {
+          return Response.json(
+            {
+              error:
+                data?.error ||
+                'Could not reject payment',
+            },
+            { status: 409 }
+          );
+        }
+
+        return Response.json(data);
+      }
+
+      // APPROVAL:
+      // Keep the existing approval behavior.
       const { data, error } = await db
         .from('orders')
-        .update(update)
+        .update({
+          payment_status: 'verified',
+          payment_verified_at: new Date().toISOString(),
+        })
         .eq('id', body.id)
         .eq('payment_method', 'telebirr')
         .eq('payment_status', 'submitted')
-        .select('id, payment_status, payment_verified_at')
+        .select(
+          'id, payment_status, payment_verified_at'
+        )
         .maybeSingle();
 
       if (error) {
@@ -157,7 +190,7 @@ export async function PATCH(req) {
       });
     }
 
-    // EXISTING ORDER STATUS UPDATE
+    // NORMAL ORDER STATUS UPDATE
     if (!body.id || !body.status) {
       return Response.json(
         { error: 'Order ID and status are required' },
@@ -181,7 +214,10 @@ export async function PATCH(req) {
     );
 
     if (error) {
-      console.error('ORDER_STATUS_UPDATE_ERROR:', error);
+      console.error(
+        'ORDER_STATUS_UPDATE_ERROR:',
+        error
+      );
 
       return Response.json(
         { error: error.message },
@@ -191,14 +227,20 @@ export async function PATCH(req) {
 
     if (!data?.ok) {
       return Response.json(
-        { error: data?.error || 'Could not update order' },
+        {
+          error:
+            data?.error || 'Could not update order',
+        },
         { status: 400 }
       );
     }
 
     return Response.json(data);
   } catch (error) {
-    console.error('ORDER_STATUS_PATCH_ERROR:', error);
+    console.error(
+      'ORDER_STATUS_PATCH_ERROR:',
+      error
+    );
 
     return Response.json(
       { error: 'Could not update order' },
