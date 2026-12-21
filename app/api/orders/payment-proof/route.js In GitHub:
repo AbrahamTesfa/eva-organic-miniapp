@@ -132,3 +132,11 @@ export async function POST(req) {
   }
 }
 
+export async function GET() {
+  console.log('[PAYMENT PROOF] Diagnostic GET route reached');
+
+  return Response.json({
+    ok: true,
+    message: 'Payment proof API route is registered.',
+  });
+}
