@@ -48,6 +48,7 @@ export default function Admin() {
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [updating, setUpdating] = useState('');
+  const [paymentUpdating, setPaymentUpdating] = useState('');
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState('');
   const [search, setSearch] = useState('');
@@ -226,6 +227,49 @@ export default function Admin() {
     }
   };
 
+  // PAYMENT VERIFICATION
+  const updatePaymentStatus = async (id, payment_action) => {
+    const actionText =
+      payment_action === 'verify' ? 'approve' : 'reject';
+
+    if (
+      !window.confirm(
+        `Are you sure you want to ${actionText} this payment?`
+      )
+    ) {
+      return;
+    }
+
+    setPaymentUpdating(id);
+    setErr('');
+
+    try {
+      const response = await fetch('/api/admin/orders', {
+        method: 'PATCH',
+        headers: jsonHeaders(),
+        body: JSON.stringify({ id, payment_action }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Payment update failed.');
+      }
+
+      await loadOrders();
+
+      setErr(
+        payment_action === 'verify'
+          ? 'Payment verified successfully.'
+          : 'Payment rejected successfully.'
+      );
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setPaymentUpdating('');
+    }
+  };
+
   const filteredOrders = useMemo(() => {
     const query = search.toLowerCase().trim();
 
@@ -259,7 +303,6 @@ export default function Admin() {
     return counts;
   }, [orders]);
 
-  // SALES DASHBOARD
   const salesStats = useMemo(() => {
     const deliveredOrders = orders.filter(
       (order) => order.status === 'delivered'
@@ -278,6 +321,18 @@ export default function Admin() {
     };
   }, [orders]);
 
+  const paymentStats = useMemo(() => ({
+    submitted: orders.filter(
+      (order) => order.payment_status === 'submitted'
+    ).length,
+    verified: orders.filter(
+      (order) => order.payment_status === 'verified'
+    ).length,
+    rejected: orders.filter(
+      (order) => order.payment_status === 'rejected'
+    ).length,
+  }), [orders]);
+
   return (
     <main className="eva-admin">
 
@@ -287,6 +342,7 @@ export default function Admin() {
           <h1>Admin Dashboard</h1>
           <p>Manage your shop and customer orders.</p>
         </div>
+
         <button className="secondary" onClick={load}>
           Refresh all
         </button>
@@ -319,6 +375,32 @@ export default function Admin() {
           <small>DELIVERED ORDERS</small>
           <h2>{salesStats.delivered}</h2>
           <span>Successfully delivered</span>
+        </div>
+      </section>
+
+      {/* PAYMENT SUMMARY */}
+
+      <section className="adminsection">
+        <h2>Payment Overview</h2>
+
+        <div className="salesdashboard">
+          <div className="salescard">
+            <small>AWAITING VERIFICATION</small>
+            <h2>{paymentStats.submitted}</h2>
+            <span>Submitted payments</span>
+          </div>
+
+          <div className="salescard">
+            <small>VERIFIED PAYMENTS</small>
+            <h2>{paymentStats.verified}</h2>
+            <span>Approved payments</span>
+          </div>
+
+          <div className="salescard">
+            <small>REJECTED PAYMENTS</small>
+            <h2>{paymentStats.rejected}</h2>
+            <span>Requires attention</span>
+          </div>
         </div>
       </section>
 
@@ -476,7 +558,9 @@ export default function Admin() {
           {['all', ...statuses].map((status) => (
             <button
               key={status}
-              className={filter === status ? 'filteractive' : 'filterbutton'}
+              className={
+                filter === status ? 'filteractive' : 'filterbutton'
+              }
               onClick={() => setFilter(status)}
             >
               {status === 'all' ? 'All' : status}
@@ -512,7 +596,9 @@ export default function Admin() {
               </span>
             </div>
 
-            <p className="orderdate">{dateText(order.created_at)}</p>
+            <p className="orderdate">
+              {dateText(order.created_at)}
+            </p>
 
             <div className="ordercustomer">
               <strong>{order.customer_name}</strong>
@@ -543,6 +629,71 @@ export default function Admin() {
               </span>
               <strong>{money(order.total_etb)} ETB</strong>
             </div>
+
+            {/* TELEBIRR PAYMENT VERIFICATION */}
+
+            {order.payment_method === 'telebirr' && (
+              <div className="paymentverification">
+                <h3>Telebirr Payment</h3>
+
+                <p>
+                  Payment status:{' '}
+                  <strong>
+                    {order.payment_status || 'unknown'}
+                  </strong>
+                </p>
+
+                {order.payment_proof_url ? (
+                  <a
+                    href={order.payment_proof_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    View payment screenshot
+                  </a>
+                ) : (
+                  <p>Payment screenshot unavailable.</p>
+                )}
+
+                {order.payment_status === 'submitted' && (
+                  <div className="paymentactions">
+                    <button
+                      onClick={() =>
+                        updatePaymentStatus(order.id, 'verify')
+                      }
+                      disabled={paymentUpdating === order.id}
+                    >
+                      {paymentUpdating === order.id
+                        ? 'Updating...'
+                        : 'Approve Payment'}
+                    </button>
+
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        updatePaymentStatus(order.id, 'reject')
+                      }
+                      disabled={paymentUpdating === order.id}
+                    >
+                      {paymentUpdating === order.id
+                        ? 'Updating...'
+                        : 'Reject Payment'}
+                    </button>
+                  </div>
+                )}
+
+                {order.payment_status === 'verified' && (
+                  <p>Payment successfully verified.</p>
+                )}
+
+                {order.payment_status === 'rejected' && (
+                  <p>
+                    Payment rejected. Customer replacement upload
+                    is not yet enabled.
+                  </p>
+                )}
+              </div>
+            )}
 
             <label className="statuslabel">
               Update order status
