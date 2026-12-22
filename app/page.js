@@ -167,18 +167,19 @@ export default function Home() {
         </a>
       </header>
 
+      
       {/* HERO */}
       <section className="eva-hero">
-        <div className="eva-hero-banner">
-          <img
-            src="/eva-organic-hero.png"
-            alt="Eva Organic natural hair-care campaign"
-            className="eva-hero-image"
-            onError={(event) => {
-              event.currentTarget.style.display = 'none';
-            }}
-          />
-        </div>
+        <img
+          src="/eva-organic-hero.png"
+          alt="Eva Organic natural hair-care campaign"
+          className="eva-hero-image"
+          onError={(event) => {
+            event.currentTarget.style.display = 'none';
+          }}
+        />
+
+        <div className="eva-hero-overlay" />
 
         <div className="eva-hero-content">
           <span className="eva-hero-eyebrow">
@@ -191,21 +192,13 @@ export default function Home() {
             Love Your Routine.
           </h1>
 
-          <p>
-            Discover your hair's needs and build a thoughtful
-            care routine guided by knowledge, consistency and nature.
-          </p>
-
           <a href="/assessment" className="eva-primary-button">
-            Start Free Hair Assessment
+            Start Free Assessment
             <span>→</span>
           </a>
-
-          <span className="eva-free-note">
-            ✦ Free assessment · 0 ETB
-          </span>
         </div>
       </section>
+
 
       {/* INTRODUCTION */}
       <section className="eva-intro">
