@@ -137,7 +137,7 @@ export default function Home() {
       <header className="eva-header">
         <a href="/" className="eva-brand">
           <img
-            src="/eva-organic-logo.jpg"
+            src="/eva-organic-logo.png"
             alt="Eva Organic"
             className="eva-logo"
           />
