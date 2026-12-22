@@ -610,71 +610,72 @@ export default function Home() {
         /* HERO */
 
         .eva-hero {
-          overflow: hidden;
-          border-radius: 18px;
-          background: #eaf0e5;
-          color: var(--forest);
-        }
-
-        .eva-hero-banner {
           position: relative;
-          width: 100%;
-          aspect-ratio: 16 / 9;
+          min-height: 390px;
           overflow: hidden;
-          background:
-            radial-gradient(circle at 70% 25%, #a4b69a, transparent 45%),
-            linear-gradient(135deg, #294c37, #102d21);
+          display: flex;
+          align-items: flex-end;
+          border-radius: 18px;
+          isolation: isolate;
+          background: #254b35;
+          color: white;
         }
 
         .eva-hero-image {
-          display: block;
+          position: absolute;
+          z-index: -2;
+          inset: 0;
           width: 100%;
           height: 100%;
           object-fit: cover;
           object-position: center;
         }
 
+        .eva-hero-overlay {
+          position: absolute;
+          z-index: -1;
+          inset: 0;
+          background: linear-gradient(
+            0deg,
+            rgba(12, 39, 26, .92) 0%,
+            rgba(12, 39, 26, .55) 38%,
+            rgba(12, 39, 26, .05) 78%
+          );
+        }
+
         .eva-hero-content {
-          padding: 21px 19px 23px;
+          width: 100%;
+          padding: 25px 20px 27px;
         }
 
         .eva-hero-eyebrow {
           display: block;
-          margin-bottom: 10px;
-          color: #71866c;
+          margin-bottom: 11px;
+          color: #e1eadb;
           font-size: 9px;
           font-weight: 800;
-          letter-spacing: 1.4px;
+          letter-spacing: 1.5px;
         }
 
         .eva-hero h1 {
-          margin: 0 0 10px;
-          color: var(--forest);
+          max-width: 440px;
+          margin: 0 0 18px;
+          color: white;
           font-family: Georgia, serif;
-          font-size: clamp(27px, 7vw, 36px);
-          line-height: 1.15;
+          font-size: clamp(30px, 7.5vw, 39px);
+          line-height: 1.12;
           letter-spacing: -.5px;
         }
 
-        .eva-hero-content p {
-          max-width: 390px;
-          margin: 0 0 16px;
-          color: var(--muted);
-          font-size: 12px;
-          line-height: 1.7;
-        }
-
         .eva-primary-button {
-          display: flex;
+          display: inline-flex;
           align-items: center;
           justify-content: space-between;
-          gap: 13px;
-          width: fit-content;
-          max-width: 100%;
+          gap: 20px;
           padding: 14px 17px;
           border-radius: 10px;
-          background: var(--forest);
-          color: white;
+          background: #f8f7ef;
+          color: #193b2b;
           font-size: 11px;
           font-weight: 800;
           text-decoration: none;
@@ -684,12 +685,20 @@ export default function Home() {
           font-size: 18px;
         }
 
-        .eva-free-note {
-          display: block;
-          margin-top: 11px;
-          color: var(--green);
-          font-size: 10px;
+        @media (max-width: 360px) {
+          .eva-hero {
+            min-height: 350px;
+          }
+
+          .eva-hero-content {
+            padding: 20px 15px 22px;
+          }
+
+          .eva-hero h1 {
+            font-size: 29px;
+          }
         }
+
 
         /* GENERAL HEADINGS */
 
