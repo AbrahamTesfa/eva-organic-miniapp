@@ -137,7 +137,7 @@ export default function Home() {
       <header className="eva-header">
         <a href="/" className="eva-brand">
           <img
-            src="/eva-organic-logo.png"
+            src="/eva-organic-logo.jpg"
             alt="Eva Organic"
             className="eva-logo"
           />
@@ -171,7 +171,7 @@ export default function Home() {
       <section className="eva-hero">
         <div className="eva-hero-banner">
           <img
-            src="/eva-organic-hero.jpg"
+            src="/eva-organic-hero.png"
             alt="Eva Organic natural hair-care campaign"
             className="eva-hero-image"
             onError={(event) => {
