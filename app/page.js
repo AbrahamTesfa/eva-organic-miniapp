@@ -109,11 +109,12 @@ export default function Home() {
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
+
     tg?.ready();
     tg?.expand();
 
     fetch('/api/me', { headers: headers() })
-      .then((r) => r.json())
+      .then((response) => response.json())
       .then((data) => {
         if (!data.error && !data.unauthorized) {
           setProfile(data);
@@ -122,8 +123,10 @@ export default function Home() {
       .catch(() => {});
 
     fetch('/api/products', { headers: headers() })
-      .then((r) => r.json())
-      .then((data) => setProducts(data.products || []))
+      .then((response) => response.json())
+      .then((data) => {
+        setProducts(data.products || []);
+      })
       .catch(() => {});
   }, []);
 
@@ -138,35 +141,44 @@ export default function Home() {
             alt="Eva Organic"
             className="eva-logo"
           />
+
           <span className="eva-brand-copy">
             <b>Eva Organic</b>
             <small>Nature's Touch for Hair &amp; Skin</small>
           </span>
         </a>
 
-        <div className="eva-header-actions">
-          <a href="/profile" className="eva-account" aria-label="My account">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="8" r="3.5" />
-              <path d="M5 20a7 7 0 0 1 14 0" />
-            </svg>
-          </a>
-        </div>
+        <a
+          href="/profile"
+          className="eva-account"
+          aria-label="My account"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="12" cy="8" r="3.5" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+          </svg>
+        </a>
       </header>
 
       {/* HERO */}
       <section className="eva-hero">
-        <img
-          src="/eva-organic-hero.jpg"
-          alt="Natural hair-care campaign"
-          className="eva-hero-image"
-          onError={(e) => {
-            e.currentTarget.style.display = 'none';
-          }}
-        />
-
-        <div className="eva-hero-overlay" />
+        <div className="eva-hero-banner">
+          <img
+            src="/eva-organic-hero.jpg"
+            alt="Eva Organic natural hair-care campaign"
+            className="eva-hero-image"
+            onError={(event) => {
+              event.currentTarget.style.display = 'none';
+            }}
+          />
+        </div>
 
         <div className="eva-hero-content">
           <span className="eva-hero-eyebrow">
@@ -193,10 +205,6 @@ export default function Home() {
             ✦ Free assessment · 0 ETB
           </span>
         </div>
-
-        <div className="eva-hero-caption">
-          CARE BEGINS WITH UNDERSTANDING
-        </div>
       </section>
 
       {/* INTRODUCTION */}
@@ -218,10 +226,8 @@ export default function Home() {
       {/* DISCOVERY CARDS */}
       <section className="eva-discovery">
         <div className="eva-section-heading">
-          <div>
-            <span className="eva-eyebrow">EXPLORE</span>
-            <h2>Discover Eva Organic</h2>
-          </div>
+          <span className="eva-eyebrow">EXPLORE</span>
+          <h2>Discover Eva Organic</h2>
         </div>
 
         <div className="eva-category-grid">
@@ -233,7 +239,9 @@ export default function Home() {
             >
               <span className="eva-category-icon">{item.icon}</span>
               <span className="eva-category-title">{item.title}</span>
-              <span className="eva-category-subtitle">{item.subtitle}</span>
+              <span className="eva-category-subtitle">
+                {item.subtitle}
+              </span>
               <span className="eva-category-arrow">↗</span>
             </a>
           ))}
@@ -243,14 +251,12 @@ export default function Home() {
       {/* SERVICES */}
       <section className="eva-section" id="services">
         <div className="eva-section-heading">
-          <div>
-            <span className="eva-eyebrow">PERSONALIZED HAIR CARE</span>
-            <h2>Choose Your Journey</h2>
-            <p>
-              Begin with a free assessment. Explore the guidance
-              that matches your needs.
-            </p>
-          </div>
+          <span className="eva-eyebrow">PERSONALIZED HAIR CARE</span>
+          <h2>Choose Your Journey</h2>
+          <p>
+            Begin with a free assessment. Explore the guidance
+            that matches your needs.
+          </p>
         </div>
 
         <div className="eva-services">
@@ -261,9 +267,11 @@ export default function Home() {
             >
               <div className="eva-service-top">
                 <span className="eva-number">{service.number}</span>
+
                 {service.style === 'free' && (
                   <span className="eva-tag">FREE</span>
                 )}
+
                 {service.style === 'journey' && (
                   <span className="eva-tag popular">12 WEEKS</span>
                 )}
@@ -309,14 +317,12 @@ export default function Home() {
       {/* PROCESS */}
       <section className="eva-process">
         <div className="eva-section-heading">
-          <div>
-            <span className="eva-eyebrow">OUR APPROACH</span>
-            <h2>From Assessment to Guidance</h2>
-            <p>
-              A thoughtful process combining technology
-              and human review.
-            </p>
-          </div>
+          <span className="eva-eyebrow">OUR APPROACH</span>
+          <h2>From Assessment to Guidance</h2>
+          <p>
+            A thoughtful process combining technology
+            and human review.
+          </p>
         </div>
 
         <div className="eva-steps">
@@ -369,14 +375,12 @@ export default function Home() {
       {/* TESTIMONIALS */}
       <section className="eva-testimonials">
         <div className="eva-section-heading">
-          <div>
-            <span className="eva-eyebrow">COMMUNITY &amp; TRUST</span>
-            <h2>Real Experiences</h2>
-            <p>
-              Every hair journey is personal. We value the
-              experiences our customers choose to share.
-            </p>
-          </div>
+          <span className="eva-eyebrow">COMMUNITY &amp; TRUST</span>
+          <h2>Real Experiences</h2>
+          <p>
+            Every hair journey is personal. We value the
+            experiences our customers choose to share.
+          </p>
         </div>
 
         <div className="eva-testimonial-placeholder">
@@ -396,7 +400,10 @@ export default function Home() {
             <span className="eva-eyebrow">SHOP THE COLLECTION</span>
             <h2>Featured Products</h2>
           </div>
-          <a href="/shop" className="eva-see-all">View all →</a>
+
+          <a href="/shop" className="eva-see-all">
+            View all →
+          </a>
         </div>
 
         {products.length > 0 ? (
@@ -405,7 +412,10 @@ export default function Home() {
               <article className="eva-product" key={product.id}>
                 <a href="/shop" className="eva-product-image">
                   {product.image_url ? (
-                    <img src={product.image_url} alt={product.name} />
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                    />
                   ) : (
                     <div className="eva-product-placeholder">
                       <span>❧</span>
@@ -415,11 +425,16 @@ export default function Home() {
                 </a>
 
                 <div className="eva-product-info">
-                  <small>{product.category || 'Hair Care'}</small>
+                  <small>
+                    {product.category || 'Hair Care'}
+                  </small>
+
                   <h3>{product.name}</h3>
+
                   <b>
                     {Number(product.price_etb).toLocaleString()} ETB
                   </b>
+
                   <a href="/shop">Explore product →</a>
                 </div>
               </article>
@@ -428,10 +443,12 @@ export default function Home() {
         ) : (
           <a href="/shop" className="eva-empty-shop">
             <span>❧</span>
+
             <div>
               <b>Explore Our Collection</b>
               <p>Discover our hair-care products.</p>
             </div>
+
             <span>→</span>
           </a>
         )}
@@ -440,30 +457,44 @@ export default function Home() {
       {/* BRAND PHILOSOPHY */}
       <section className="eva-philosophy" id="philosophy">
         <span className="eva-eyebrow">OUR PHILOSOPHY</span>
+
         <h2>Nature. Knowledge. Consistent Care.</h2>
+
         <p>
           We bring together natural hair-care inspiration
           and educational guidance to help people make
           informed choices about their routines.
         </p>
+
         <a href="/assessment">
           Begin with your free assessment →
         </a>
       </section>
 
-      {/* STAFF */}
+      {/* STAFF WORKSPACE */}
       {(profile?.isOwner || profile?.isAdvisor) && (
         <section className="eva-staff">
           <b>Workspace</b>
-          {profile.isOwner && <a href="/admin">Shop administration →</a>}
-          {profile.isAdvisor && <a href="/advisor">Advisor dashboard →</a>}
+
+          {profile.isOwner && (
+            <a href="/admin">Shop administration →</a>
+          )}
+
+          {profile.isAdvisor && (
+            <a href="/advisor">Advisor dashboard →</a>
+          )}
         </section>
       )}
 
       {/* FOOTER */}
       <footer className="eva-footer">
-        <img src="/eva-organic-logo.jpg" alt="Eva Organic" />
+        <img
+          src="/eva-organic-logo.jpg"
+          alt="Eva Organic"
+        />
+
         <b>Eva Organic</b>
+
         <p>Nature's Touch for Hair &amp; Skin</p>
 
         <div className="eva-footer-links">
@@ -472,7 +503,9 @@ export default function Home() {
           <a href="/profile">My Account</a>
         </div>
 
-        <small>© {new Date().getFullYear()} Eva Organic</small>
+        <small>
+          © {new Date().getFullYear()} Eva Organic
+        </small>
       </footer>
 
       {/* BOTTOM NAVIGATION */}
@@ -481,18 +514,22 @@ export default function Home() {
           <span>⌂</span>
           <small>Home</small>
         </a>
+
         <a href="/plan">
           <span>▤</span>
           <small>Plan</small>
         </a>
+
         <a href="/shop">
           <span>♧</span>
           <small>Shop</small>
         </a>
+
         <a href="/orders">
           <span>▣</span>
           <small>Orders</small>
         </a>
+
         <a href="/profile">
           <span>◉</span>
           <small>Profile</small>
@@ -509,6 +546,7 @@ export default function Home() {
           --gold: #b38d50;
           --ink: #25392c;
           --muted: #788276;
+
           max-width: 680px;
           min-height: 100vh;
           margin: 0 auto;
@@ -521,6 +559,8 @@ export default function Home() {
         a {
           -webkit-tap-highlight-color: transparent;
         }
+
+        /* HEADER */
 
         .eva-header {
           display: flex;
@@ -574,70 +614,59 @@ export default function Home() {
           height: 22px;
         }
 
+        /* HERO */
+
         .eva-hero {
-          position: relative;
-          isolation: isolate;
-          display: flex;
-          align-items: flex-end;
-          min-height: 480px;
           overflow: hidden;
-          border-radius: 22px;
+          border-radius: 18px;
+          background: #eaf0e5;
+          color: var(--forest);
+        }
+
+        .eva-hero-banner {
+          position: relative;
+          width: 100%;
+          aspect-ratio: 16 / 9;
+          overflow: hidden;
           background:
-            radial-gradient(circle at 75% 20%, #718d6c, transparent 42%),
-            linear-gradient(145deg, #294c37, #102d21);
-          color: white;
+            radial-gradient(circle at 70% 25%, #a4b69a, transparent 45%),
+            linear-gradient(135deg, #294c37, #102d21);
         }
 
         .eva-hero-image {
-          position: absolute;
-          z-index: -2;
-          inset: 0;
+          display: block;
           width: 100%;
           height: 100%;
           object-fit: cover;
-          object-position: center 30%;
-        }
-
-        .eva-hero-overlay {
-          position: absolute;
-          z-index: -1;
-          inset: 0;
-          background: linear-gradient(
-            180deg,
-            rgba(10, 30, 20, .04) 5%,
-            rgba(10, 30, 20, .25) 37%,
-            rgba(10, 30, 20, .94) 100%
-          );
+          object-position: center;
         }
 
         .eva-hero-content {
-          width: 100%;
-          padding: 24px 21px 27px;
+          padding: 21px 19px 23px;
         }
 
         .eva-hero-eyebrow {
           display: block;
-          margin-bottom: 12px;
-          color: #e4d6b5;
+          margin-bottom: 10px;
+          color: #71866c;
           font-size: 9px;
           font-weight: 800;
-          letter-spacing: 1.6px;
+          letter-spacing: 1.4px;
         }
 
         .eva-hero h1 {
-          max-width: 390px;
-          margin: 0 0 12px;
+          margin: 0 0 10px;
+          color: var(--forest);
           font-family: Georgia, serif;
-          font-size: clamp(32px, 8vw, 43px);
-          line-height: 1.12;
-          letter-spacing: -.8px;
-          color: white;
+          font-size: clamp(27px, 7vw, 36px);
+          line-height: 1.15;
+          letter-spacing: -.5px;
         }
 
         .eva-hero-content p {
-          max-width: 340px;
-          margin: 0 0 19px;
-          color: #e7ece4;
+          max-width: 390px;
+          margin: 0 0 16px;
+          color: var(--muted);
           font-size: 12px;
           line-height: 1.7;
         }
@@ -649,36 +678,27 @@ export default function Home() {
           gap: 13px;
           width: fit-content;
           max-width: 100%;
-          padding: 15px 17px;
-          border-radius: 12px;
-          background: #e8d8b5;
-          color: #203d2b;
-          font-size: 12px;
+          padding: 14px 17px;
+          border-radius: 10px;
+          background: var(--forest);
+          color: white;
+          font-size: 11px;
           font-weight: 800;
           text-decoration: none;
-          box-shadow: 0 6px 18px rgba(0,0,0,.13);
         }
 
         .eva-primary-button span {
-          font-size: 19px;
+          font-size: 18px;
         }
 
         .eva-free-note {
           display: block;
-          margin-top: 12px;
-          color: #f0e6d2;
+          margin-top: 11px;
+          color: var(--green);
           font-size: 10px;
         }
 
-        .eva-hero-caption {
-          position: absolute;
-          top: 15px;
-          right: 14px;
-          color: white;
-          font-size: 8px;
-          letter-spacing: 1px;
-          opacity: .8;
-        }
+        /* GENERAL HEADINGS */
 
         .eva-eyebrow {
           display: block;
@@ -732,6 +752,8 @@ export default function Home() {
           margin-top: 5px;
         }
 
+        /* DISCOVERY CARDS */
+
         .eva-category-grid {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -746,8 +768,13 @@ export default function Home() {
           justify-content: center;
           padding: 14px;
           border-radius: 15px;
-          text-decoration: none;
           color: var(--forest);
+          text-decoration: none;
+          transition: transform .2s ease;
+        }
+
+        .eva-category:active {
+          transform: scale(.98);
         }
 
         .eva-category.sage {
@@ -760,8 +787,8 @@ export default function Home() {
 
         .eva-category-icon {
           margin-bottom: 9px;
-          font-size: 23px;
           color: var(--green);
+          font-size: 23px;
         }
 
         .eva-category-title {
@@ -779,9 +806,11 @@ export default function Home() {
           position: absolute;
           top: 13px;
           right: 13px;
-          font-size: 15px;
           color: #7b8c70;
+          font-size: 15px;
         }
+
+        /* SERVICES */
 
         .eva-heading-row {
           display: flex;
@@ -817,13 +846,13 @@ export default function Home() {
 
         .eva-service.free,
         .eva-service.journey {
-          background: #eaf0e5;
           border-color: #dfe8d9;
+          background: #eaf0e5;
         }
 
         .eva-service.premium {
-          background: #f2ecdf;
           border-color: #e9dfcd;
+          background: #f2ecdf;
         }
 
         .eva-service-top {
@@ -882,7 +911,7 @@ export default function Home() {
         .eva-service-divider {
           height: 1px;
           margin-bottom: 12px;
-          background: rgba(70,90,65,.15);
+          background: rgba(70, 90, 65, .15);
         }
 
         .eva-service ul {
@@ -934,6 +963,8 @@ export default function Home() {
           font-size: 8px;
         }
 
+        /* PROCESS */
+
         .eva-process {
           margin: 32px -16px;
           padding: 27px 20px;
@@ -978,6 +1009,8 @@ export default function Home() {
           line-height: 1.6;
         }
 
+        /* TESTIMONIALS */
+
         .eva-testimonial-placeholder {
           padding: 24px 18px;
           border: 1px dashed #cbd5c3;
@@ -1007,6 +1040,8 @@ export default function Home() {
           line-height: 1.6;
         }
 
+        /* PRODUCTS */
+
         .eva-products {
           display: grid;
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1028,6 +1063,7 @@ export default function Home() {
         }
 
         .eva-product-image img {
+          display: block;
           width: 100%;
           height: 100%;
           object-fit: cover;
@@ -1038,8 +1074,8 @@ export default function Home() {
           width: 100%;
           height: 100%;
           place-content: center;
-          text-align: center;
           color: var(--green);
+          text-align: center;
         }
 
         .eva-product-placeholder span {
@@ -1112,6 +1148,8 @@ export default function Home() {
           font-size: 10px;
         }
 
+        /* PHILOSOPHY */
+
         .eva-philosophy {
           padding: 27px 19px;
           border-radius: 18px;
@@ -1138,6 +1176,8 @@ export default function Home() {
           text-decoration: none;
         }
 
+        /* STAFF */
+
         .eva-staff {
           display: grid;
           gap: 9px;
@@ -1152,6 +1192,8 @@ export default function Home() {
           color: var(--forest);
           text-decoration: none;
         }
+
+        /* FOOTER */
 
         .eva-footer {
           display: grid;
@@ -1200,6 +1242,8 @@ export default function Home() {
           font-size: 8px;
         }
 
+        /* BOTTOM NAVIGATION */
+
         .eva-bottom-nav {
           position: fixed;
           z-index: 20;
@@ -1211,7 +1255,7 @@ export default function Home() {
           padding: 9px 4px calc(9px + env(safe-area-inset-bottom));
           transform: translateX(-50%);
           border-top: 1px solid #e7ebdf;
-          background: rgba(255,255,255,.97);
+          background: rgba(255, 255, 255, .97);
           backdrop-filter: blur(14px);
         }
 
@@ -1241,18 +1285,16 @@ export default function Home() {
           color: var(--forest);
         }
 
+        /* SMALL SCREENS */
+
         @media (max-width: 360px) {
           .eva-home {
             padding-left: 12px;
             padding-right: 12px;
           }
 
-          .eva-hero {
-            min-height: 440px;
-          }
-
           .eva-hero-content {
-            padding: 20px 16px 23px;
+            padding: 18px 15px 20px;
           }
 
           .eva-service {
